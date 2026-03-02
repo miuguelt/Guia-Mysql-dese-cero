@@ -1,73 +1,54 @@
-# React + TypeScript + Vite
+# SQL Master Academy
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Plataforma educativa interactiva para aprender SQL desde nivel principiante hasta maestro. Construida como una **SPA (Single Page Application)** moderna, gamificada y totalmente ejecutada en el navegador (client-side) utilizando **WebAssembly**.
 
-Currently, two official plugins are available:
+## 🚀 Arquitectura
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+La plataforma ha sido diseñada para ser rápida, segura y no depender de un servidor backend para la práctica de SQL.
 
-## React Compiler
+*   **Frontend:** React 19 + TypeScript + Vite.
+*   **Estilos:** Tailwind CSS v4 para un diseño moderno, minimalista y mobile-first. Animaciones manejadas con `framer-motion`.
+*   **Motor SQL Client-Side:** `sql.js` (SQLite compilado a WebAssembly). Cada lección y el explorador libre levantan una instancia en memoria.
+*   **Editor de Código:** Monaco Editor (`@monaco-editor/react`) proporcionando autocompletado y resaltado de sintaxis profesional.
+*   **Estado y Gamificación:** `zustand` con persistencia en `localStorage`. Guarda el progreso, experiencia (XP) y medallas del usuario.
+*   **Modo Explorador:** Utiliza `localStorage` codificado en Base64 para mantener la persistencia de las bases de datos creadas libremente por el usuario entre recargas.
+*   **PWA (Progressive Web App):** Configurada con `vite-plugin-pwa` permitiendo instalar la aplicación en escritorio y dispositivos móviles, y uso offline.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 🎓 Estructura Pedagógica
 
-## Expanding the ESLint configuration
+El currículo se divide en niveles:
+1.  **Fundamentos:** SELECT, WHERE, ORDER BY, LIMIT.
+2.  **Intermedio:** JOIN, GROUP BY, HAVING, Funciones agregadas. Incluye un mini-proyecto académico.
+3.  **Avanzado:** Subconsultas, Vistas. Incluye un mini-proyecto de inventarios.
+4.  **Maestro:** Transacciones, Optimización e Índices (EXPLAIN). Finaliza con un proyecto bancario complejo.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+El sistema de validación compara los resultados (filas, columnas, tipos de datos) y analiza sintácticamente las consultas del usuario utilizando heurísticas y expresiones regulares para dar feedback inmediato y preciso.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## 🛠️ Instrucciones de Despliegue y Desarrollo
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+### Requisitos
+* Node.js (v18+)
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+### Desarrollo Local
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+1. Instala las dependencias:
+   `npm install`
+2. Inicia el servidor de desarrollo:
+   `npm run dev &`
+3. Ejecuta las pruebas:
+   `npm run test`
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Construcción para Producción
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+1. Compila el proyecto (incluye la generación de los Service Workers para PWA):
+   `npm run build`
+2. Los archivos estáticos listos para producción estarán en la carpeta `dist/`.
+
+### Despliegue
+Al ser una aplicación 100% estática (JAMStack), puedes desplegar la carpeta `dist/` en cualquier proveedor de hosting estático gratuito como:
+* Vercel
+* Netlify
+* GitHub Pages
+* Cloudflare Pages
+
+*Nota: Asegúrate de que tu servidor estático esté configurado para enrutar todas las peticiones a `index.html` (comportamiento estándar de SPA) y servir correctamente los archivos `.wasm` (MIME type: `application/wasm`).*
