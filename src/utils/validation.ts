@@ -29,6 +29,15 @@ export function validateQuery(
   if (eq.includes('group by') && !uq.includes('group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
   }
+  if (eq.includes('having') && !uq.includes('having')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir la cláusula HAVING." };
+  }
+  if (eq.includes('order by') && !uq.includes('order by')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir ORDER BY para ordenar los resultados." };
+  }
+  if (eq.includes('limit') && !uq.includes('limit')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir LIMIT." };
+  }
   if (eq.includes('(select') && !uq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
@@ -38,7 +47,7 @@ export function validateQuery(
   const eCols = expectedResults[0].columns;
 
   if (uCols.length !== eCols.length) {
-    return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
+    return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}. Revisa las columnas en tu SELECT.` };
   }
 
   // Comparar filas
@@ -46,14 +55,14 @@ export function validateQuery(
   const eVals = expectedResults[0].values;
 
   if (uVals.length !== eVals.length) {
-    return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
+    return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}. Revisa tus condiciones de filtrado o agrupación.` };
   }
 
   // Comparar datos
   for (let i = 0; i < eVals.length; i++) {
     for (let j = 0; j < eVals[i].length; j++) {
       if (String(uVals[i][j]) !== String(eVals[i][j])) {
-        return { isSuccess: false, message: `Los datos devueltos no coinciden con los esperados en la fila ${i + 1}.` };
+        return { isSuccess: false, message: `Los datos devueltos no coinciden con los esperados en la fila ${i + 1}, columna '${eCols[j]}'. Esperado: ${eVals[i][j]}, Recibido: ${uVals[i][j]}` };
       }
     }
   }
