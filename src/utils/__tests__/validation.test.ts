@@ -10,7 +10,7 @@ describe('validateQuery', () => {
   it('should pass if results and structure match', () => {
     const userRes = [{ columns: ['id'], values: [[1]] }];
     const expectedRes = [{ columns: ['id'], values: [[1]] }];
-    const result = validateQuery('SELECT * FROM test', userRes, 'SELECT * FROM test', expectedRes);
+    const result = validateQuery('SELECT * FROM test;', userRes, 'SELECT * FROM test;', expectedRes);
     expect(result.isSuccess).toBe(true);
   });
 });

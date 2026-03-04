@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { FreeExplore } from './components/FreeExplore';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -20,25 +21,27 @@ function App() {
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
 
+  const [isFreeExplore, setIsFreeExplore] = useState(false);
+
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
-    if (isReady && currentLesson) {
+    if (isReady && currentLesson && !isFreeExplore) {
       setResults(null);
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, currentLesson, isFreeExplore]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, err } = execQuery(query);
 
     if (!userRes) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(err);
       setValidationResult(null);
       return;
     }
@@ -49,7 +52,7 @@ function App() {
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
     // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -62,14 +65,18 @@ function App() {
 
   return (
     <div className="flex h-screen w-full bg-[var(--color-dark-bg)] text-[var(--color-text-main)] overflow-hidden">
-      <Sidebar />
+      <Sidebar onFreeExplore={setIsFreeExplore} />
 
       <main className="flex-1 flex flex-col min-w-0">
         <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
-          <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
+          <h2 className="text-lg font-semibold">{isFreeExplore ? "Explorador Libre" : currentLesson.title}</h2>
         </header>
 
-        <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
+        <div className="flex-1 p-6 overflow-hidden">
+          {isFreeExplore ? (
+            <FreeExplore />
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-full">
           {/* Left Column: Theory & Task */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
             <AnimatePresence mode="wait">
@@ -121,25 +128,27 @@ function App() {
             )}
           </div>
 
-          {/* Right Column: Editor & Results */}
-          <div className="flex flex-col gap-4 h-full min-h-0">
-            <div className="h-1/2 min-h-[200px] shadow-lg rounded-md">
-              <SQLEditor
-                query={query}
-                onChange={(v) => setQuery(v || "")}
-                onRun={handleRunQuery}
-              />
-            </div>
-
-            <div className="h-1/2 min-h-[200px] flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden">
-              <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-dark-bg)] flex items-center justify-between">
-                <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
+            {/* Right Column: Editor & Results */}
+            <div className="flex flex-col gap-4 h-full min-h-0">
+              <div className="h-1/2 min-h-[200px] shadow-lg rounded-md">
+                <SQLEditor
+                  query={query}
+                  onChange={(v) => setQuery(v || "")}
+                  onRun={handleRunQuery}
+                />
               </div>
-              <div className="flex-1 overflow-auto p-4 bg-[var(--color-dark-bg)]">
-                <ResultsTable results={results} error={queryError} />
+
+              <div className="h-1/2 min-h-[200px] flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden">
+                <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-dark-bg)] flex items-center justify-between">
+                  <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
+                </div>
+                <div className="flex-1 overflow-auto p-4 bg-[var(--color-dark-bg)]">
+                  <ResultsTable results={results} error={queryError} />
+                </div>
               </div>
             </div>
           </div>
+          )}
         </div>
       </main>
     </div>
