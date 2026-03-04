@@ -19,18 +19,38 @@ export function validateQuery(
   const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
   const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
+  // Basic syntax checking
+  if (!uq.endsWith(';')) {
+    return { isSuccess: false, message: "Recuerda terminar tu consulta con un punto y coma (;)" };
+  }
+
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
   }
   if (eq.includes('join') && !uq.includes('join')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
+    return { isSuccess: false, message: "Tu consulta debe incluir un JOIN (o INNER/LEFT JOIN)." };
   }
   if (eq.includes('group by') && !uq.includes('group by')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
+    return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY para agrupar los resultados." };
+  }
+  if (eq.includes('having') && !uq.includes('having')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir HAVING para filtrar el resultado de la agrupación." };
+  }
+  if (eq.includes('order by') && !uq.includes('order by')) {
+    return { isSuccess: false, message: "Tu consulta debe usar ORDER BY para ordenar los resultados." };
+  }
+  if (eq.includes('limit') && !uq.includes('limit')) {
+    return { isSuccess: false, message: "Usa LIMIT para restringir la cantidad de resultados devueltos." };
   }
   if (eq.includes('(select') && !uq.includes('(select')) {
-    return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
+    return { isSuccess: false, message: "Tu consulta debe usar una subconsulta anidada." };
+  }
+  if (eq.includes('left join') && !uq.includes('left join')) {
+    return { isSuccess: false, message: "Tu consulta debe usar LEFT JOIN." };
+  }
+  if (eq.includes('explain') && !uq.includes('explain')) {
+    return { isSuccess: false, message: "Debes usar EXPLAIN QUERY PLAN para ver el plan de ejecución." };
   }
 
   // Comparar columnas

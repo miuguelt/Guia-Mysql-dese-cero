@@ -8,6 +8,7 @@ interface ProgressState {
   completeLesson: (lessonId: string) => void;
   setCurrentLesson: (lessonId: string) => void;
   setLevel: (level: number) => void;
+  resetProgress: () => void;
 }
 
 export const useStore = create<ProgressState>()(
@@ -24,6 +25,7 @@ export const useStore = create<ProgressState>()(
         })),
       setCurrentLesson: (lessonId) => set({ currentLessonId: lessonId }),
       setLevel: (level) => set({ currentLevel: level }),
+      resetProgress: () => set({ completedLessons: [], currentLevel: 1, currentLessonId: 'lvl1-1' }),
     }),
     {
       name: 'sql-master-storage',
