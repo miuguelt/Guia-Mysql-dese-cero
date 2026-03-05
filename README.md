@@ -1,73 +1,61 @@
-# React + TypeScript + Vite
+# SQL Master Learning Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**SQL Master** es una plataforma educativa interactiva diseñada para aprender SQL desde el nivel de principiante absoluto hasta maestro. Es una Progressive Web App (PWA) moderna, gamificada y altamente práctica que se ejecuta completamente en el navegador.
 
-Currently, two official plugins are available:
+## 🏗️ Arquitectura Técnica
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+La plataforma es una Single Page Application (SPA) sin dependencia de un backend, lo que garantiza una ejecución rápida y una experiencia sin fricciones para el usuario.
 
-## React Compiler
+*   **Frontend Framework:** React 19 + TypeScript.
+*   **Build Tool:** Vite, optimizado para un entorno de desarrollo rápido y la generación de un bundle eficiente.
+*   **Motor SQL en el Cliente:** `sql.js` (SQLite compilado a WebAssembly). Cada sesión inicializa una base de datos en memoria (`sqlite_master`) que evalúa las consultas del usuario al instante.
+*   **Editor de Código:** Monaco Editor (`@monaco-editor/react`) con autocompletado y resaltado de sintaxis SQL.
+*   **Gestión de Estado y Gamificación:** Zustand con `persist` (LocalStorage). Guarda el progreso del usuario (XP, niveles desbloqueados, lecciones completadas) de forma local.
+*   **Estilos y UI:** Tailwind CSS v4 para un diseño "mobile-first" y modo oscuro nativo, complementado con `framer-motion` para transiciones y animaciones suaves.
+*   **PWA:** Utiliza `vite-plugin-pwa` para ofrecer características de instalación, funcionamiento offline parcial y configuración de manifiesto.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 🎓 Estructura Pedagógica (Niveles)
 
-## Expanding the ESLint configuration
+1.  **🟢 Fundamentos (Nivel 1):** SELECT, WHERE, ORDER BY, LIMIT.
+2.  **🔵 Intermedio (Nivel 2):** JOIN, GROUP BY, HAVING, Subconsultas.
+3.  **🟡 Avanzado (Nivel 3):** Vistas (VIEW), CASE WHEN, Optimización con EXPLAIN QUERY PLAN.
+4.  **🔴 Maestro (Nivel 4 - Mini-proyectos):** Casos prácticos de negocio (Sistemas de Ventas, Académico).
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## 🧩 Funcionalidades Principales
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+*   **Modo Aprendizaje:** Evaluaciones guiadas en tiempo real. Un "Tutor de Inteligencia" (validación heurística) detecta si faltan cláusulas clave (ej. `GROUP BY`, `ORDER BY`) antes de comparar los resultados con la solución esperada, brindando feedback descriptivo si hay discrepancias de datos o columnas.
+*   **Explorador Libre:** Un modo sandbox donde los usuarios pueden crear sus propias tablas (`CREATE TABLE`), insertar datos (`INSERT`) y probar cualquier consulta sin restricciones. Incluye un visualizador del esquema en tiempo real (consultando `sqlite_master` y `PRAGMA table_info`).
+*   **Sistema de Progresión:** Barra de experiencia (XP), niveles que se desbloquean dinámicamente según el puntaje acumulado y un panel dividido (teoría vs práctica).
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## 🚀 Instrucciones de Despliegue
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+### Entorno de Desarrollo Local
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+1.  Instala las dependencias:
+    ```bash
+    npm install
+    ```
+2.  Inicia el servidor de desarrollo:
+    ```bash
+    npm run dev
+    ```
+3.  Abre tu navegador en `http://localhost:5173`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Construcción para Producción
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+1.  Genera los artefactos de producción:
+    ```bash
+    npm run build
+    ```
+    *Este comando compilará el TypeScript y empaquetará la aplicación en el directorio `dist/`. Vite y el plugin PWA generarán automáticamente los Service Workers y el WebAssembly de `sql.js`.*
+2.  Para previsualizar la compilación de producción localmente:
+    ```bash
+    npm run preview
+    ```
+
+### Despliegue (Hosting)
+
+El directorio `dist` generado es completamente estático. Puede ser alojado en cualquier plataforma de hosting de sitios estáticos:
+*   **Vercel:** Simplemente conecta el repositorio o arrastra la carpeta `dist`.
+*   **Netlify:** Despliega especificando `dist` como el directorio de publicación.
+*   **GitHub Pages:** Configura las actions de Vite para publicar en `gh-pages`. (Asegúrate de configurar `base` en `vite.config.ts` si no se aloja en el dominio raíz).
