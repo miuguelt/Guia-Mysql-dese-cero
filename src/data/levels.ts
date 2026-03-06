@@ -53,10 +53,9 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT clientes.nombre, pedidos.total FROM clientes JOIN pedidos ON clientes.id = pedidos.cliente_id;"
   },
-  // Nivel 3: Avanzado
   {
-    id: "lvl3-1",
-    level: 3,
+    id: "lvl2-2",
+    level: 2,
     title: "4. Agrupación (GROUP BY)",
     description: "Agrupa resultados para aplicar funciones como SUM o COUNT.",
     theory: "`GROUP BY` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;`",
@@ -67,11 +66,24 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
-  // Nivel 4: Maestro
   {
-    id: "lvl4-1",
-    level: 4,
-    title: "5. Subconsultas",
+    id: "lvl2-3",
+    level: 2,
+    title: "5. Filtrando grupos (HAVING)",
+    description: "Filtra resultados después de aplicar GROUP BY.",
+    theory: "Mientras `WHERE` filtra filas antes de agruparlas, `HAVING` filtra los grupos resultantes.\n\n`SELECT departamento, SUM(ventas) FROM empleados GROUP BY departamento HAVING SUM(ventas) > 1000;`",
+    task: "Muestra las categorías que tienen más de 1 producto usando la tabla `productos`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
+      INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica'), ('Silla', 'Muebles'), ('Mesa', 'Muebles'), ('Teclado', 'Electronica'), ('Monitor', 'Electronica');
+    `,
+    expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria HAVING COUNT(*) > 1;"
+  },
+  // Nivel 3: Avanzado
+  {
+    id: "lvl3-1",
+    level: 3,
+    title: "6. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +92,48 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "7. Creación de Vistas",
+    description: "Crea tablas virtuales basadas en el resultado de una consulta.",
+    theory: "Una vista (`VIEW`) es una tabla virtual. Su contenido está definido por una consulta.\n\n`CREATE VIEW vista_empleados AS SELECT nombre, departamento FROM empleados;`",
+    task: "Para este reto, selecciona todos los registros de la vista `vista_productos_caros` que ya hemos creado para ti.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
+      CREATE VIEW vista_productos_caros AS SELECT * FROM productos WHERE precio > 40;
+    `,
+    expectedQuery: "SELECT * FROM vista_productos_caros;"
+  },
+  // Nivel 4: Maestro
+  {
+    id: "lvl4-1",
+    level: 4,
+    title: "8. Índices",
+    description: "Mejora el rendimiento de las consultas.",
+    theory: "Los índices se usan para encontrar datos más rápido. Son como el índice de un libro.\n\n`CREATE INDEX idx_nombre ON empleados (nombre);`\n\n*(Nota: En SQLite el motor decide cuándo usarlos de forma interna)*.",
+    task: "Selecciona el producto con nombre 'B' de la tabla indexada `productos`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
+      CREATE INDEX idx_nombre ON productos (nombre);
+    `,
+    expectedQuery: "SELECT * FROM productos WHERE nombre = 'B';"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "9. Optimizando con EXPLAIN",
+    description: "Analiza el plan de ejecución de una consulta.",
+    theory: "El comando `EXPLAIN QUERY PLAN` te permite ver cómo el motor SQL planea ejecutar tu consulta, si usará índices o hará un escaneo completo.\n\n`EXPLAIN QUERY PLAN SELECT * FROM empleados WHERE nombre = 'Juan';`",
+    task: "Utiliza EXPLAIN QUERY PLAN para analizar cómo SQLite busca en la tabla `usuarios`.",
+    seed: `
+      CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT, email TEXT);
+      CREATE INDEX idx_email ON usuarios(email);
+      INSERT INTO usuarios (nombre, email) VALUES ('Ana', 'ana@test.com'), ('Carlos', 'carlos@test.com');
+    `,
+    expectedQuery: "EXPLAIN QUERY PLAN SELECT * FROM usuarios WHERE email = 'ana@test.com';"
   }
 ];

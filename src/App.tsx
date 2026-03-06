@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { ExplorerMode } from './components/ExplorerMode';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,7 +13,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
-  const { currentLessonId, completeLesson } = useStore();
+  const { currentLessonId, completeLesson, isExplorerMode } = useStore();
   const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
 
   const [query, setQuery] = useState("");
@@ -64,12 +65,17 @@ function App() {
     <div className="flex h-screen w-full bg-[var(--color-dark-bg)] text-[var(--color-text-main)] overflow-hidden">
       <Sidebar />
 
-      <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
-          <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
-        </header>
+      {isExplorerMode ? (
+        <main className="flex-1 flex flex-col min-w-0 bg-[var(--color-dark-bg)]">
+          <ExplorerMode />
+        </main>
+      ) : (
+        <main className="flex-1 flex flex-col min-w-0">
+          <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
+            <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
+          </header>
 
-        <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
+          <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
           {/* Left Column: Theory & Task */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
             <AnimatePresence mode="wait">
@@ -141,7 +147,8 @@ function App() {
             </div>
           </div>
         </div>
-      </main>
+        </main>
+      )}
     </div>
   );
 }
