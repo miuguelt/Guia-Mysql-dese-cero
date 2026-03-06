@@ -21,16 +21,34 @@ export function validateQuery(
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
+    return { isSuccess: false, message: "Parece que olvidaste la cláusula WHERE para filtrar los datos." };
   }
   if (eq.includes('join') && !uq.includes('join')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
+    return { isSuccess: false, message: "Recuerda usar JOIN para combinar tablas." };
   }
   if (eq.includes('group by') && !uq.includes('group by')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
+    return { isSuccess: false, message: "Debes usar GROUP BY para agrupar los resultados." };
+  }
+  if (eq.includes('having') && !uq.includes('having')) {
+    return { isSuccess: false, message: "Recuerda usar HAVING para filtrar después de agrupar." };
+  }
+  if (eq.includes('order by') && !uq.includes('order by')) {
+    return { isSuccess: false, message: "La consulta requiere que uses ORDER BY para ordenar." };
+  }
+  if (eq.includes('limit') && !uq.match(/\blimit\b/)) {
+    return { isSuccess: false, message: "No olvides usar LIMIT para restringir la cantidad de resultados." };
   }
   if (eq.includes('(select') && !uq.includes('(select')) {
-    return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
+    return { isSuccess: false, message: "Esta lección requiere que uses una subconsulta." };
+  }
+  if (eq.includes('create index') && !uq.includes('create index')) {
+    return { isSuccess: false, message: "Debes usar CREATE INDEX para este reto." };
+  }
+  if (eq.includes('create view') && !uq.includes('create view')) {
+    return { isSuccess: false, message: "Debes usar CREATE VIEW para este reto." };
+  }
+  if (eq.includes('explain') && !uq.includes('explain')) {
+    return { isSuccess: false, message: "Utiliza EXPLAIN QUERY PLAN para ver el plan de ejecución." };
   }
 
   // Comparar columnas
