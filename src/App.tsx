@@ -12,7 +12,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
-  const { currentLessonId, completeLesson } = useStore();
+  const { currentLessonId, completeLesson, mode } = useStore();
   const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
 
   const [query, setQuery] = useState("");
@@ -23,14 +23,19 @@ function App() {
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
-    if (isReady && currentLesson) {
+    if (isReady && currentLesson && mode === 'learning') {
       setResults(null);
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+    } else if (isReady && mode === 'explorer') {
+      setResults(null);
+      setQueryError(null);
+      setValidationResult(null);
+      setQuery("-- Modo explorador libre\n-- Puedes crear tablas, insertar datos y hacer consultas libremente.\n");
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, currentLesson, mode]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
@@ -45,6 +50,11 @@ function App() {
 
     setResults(userRes);
     setQueryError(null);
+
+    // Si estamos en modo explorador, no validamos contra una lección
+    if (mode === 'explorer') {
+      return;
+    }
 
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
@@ -66,36 +76,65 @@ function App() {
 
       <main className="flex-1 flex flex-col min-w-0">
         <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
-          <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
+          <h2 className="text-lg font-semibold">
+            {mode === 'learning' ? currentLesson.title : 'Explorador Libre'}
+          </h2>
         </header>
 
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
           {/* Left Column: Theory & Task */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
             <AnimatePresence mode="wait">
-              <motion.div
-                key={currentLesson.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.3 }}
-                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
-              >
-                <div className="mb-6">
-                  <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
-                  <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
-                    {currentLesson.theory}
+              {mode === 'learning' ? (
+                <motion.div
+                  key={currentLesson.id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.3 }}
+                  className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+                >
+                  <div className="mb-6">
+                    <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
+                    <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
+                      {currentLesson.theory}
+                    </div>
                   </div>
-                </div>
 
-                <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
-                  <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
-                  <p className="text-lg">{currentLesson.task}</p>
-                </div>
-              </motion.div>
+                  <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
+                    <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
+                    <p className="text-lg">{currentLesson.task}</p>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="explorer"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.3 }}
+                  className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+                >
+                  <div className="mb-6">
+                    <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Modo Explorador Libre</h3>
+                    <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
+                      En este modo tienes control total sobre la base de datos de SQLite en el navegador.
+                      No hay misiones que cumplir ni queries esperadas.
+
+                      Puedes probar a:
+                      - Crear tablas `CREATE TABLE`
+                      - Insertar datos `INSERT INTO`
+                      - Borrar registros `DELETE FROM`
+                      - Realizar consultas complejas
+
+                      La base de datos se mantiene durante la sesión actual pero se reiniciará si recargas la página o si vuelves al modo Lecciones.
+                    </div>
+                  </div>
+                </motion.div>
+              )}
             </AnimatePresence>
 
-            {validationResult && (
+            {mode === 'learning' && validationResult && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
