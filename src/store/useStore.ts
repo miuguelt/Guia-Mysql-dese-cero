@@ -5,9 +5,11 @@ interface ProgressState {
   completedLessons: string[];
   currentLevel: number;
   currentLessonId: string;
+  mode: 'learning' | 'explorer';
   completeLesson: (lessonId: string) => void;
   setCurrentLesson: (lessonId: string) => void;
   setLevel: (level: number) => void;
+  setMode: (mode: 'learning' | 'explorer') => void;
 }
 
 export const useStore = create<ProgressState>()(
@@ -16,6 +18,7 @@ export const useStore = create<ProgressState>()(
       completedLessons: [],
       currentLevel: 1,
       currentLessonId: 'lvl1-1',
+      mode: 'learning',
       completeLesson: (lessonId) =>
         set((state) => ({
           completedLessons: state.completedLessons.includes(lessonId)
@@ -24,6 +27,7 @@ export const useStore = create<ProgressState>()(
         })),
       setCurrentLesson: (lessonId) => set({ currentLessonId: lessonId }),
       setLevel: (level) => set({ currentLevel: level }),
+      setMode: (mode) => set({ mode }),
     }),
     {
       name: 'sql-master-storage',
