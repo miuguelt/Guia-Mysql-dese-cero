@@ -12,7 +12,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
-  const { currentLessonId, completeLesson } = useStore();
+  const { currentLessonId, completeLesson, appMode } = useStore();
   const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
 
   const [query, setQuery] = useState("");
@@ -23,20 +23,28 @@ function App() {
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
-    if (isReady && currentLesson) {
-      setResults(null);
-      setQueryError(null);
-      setValidationResult(null);
-      setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+    if (isReady) {
+      if (appMode === 'learning' && currentLesson) {
+        setResults(null);
+        setQueryError(null);
+        setValidationResult(null);
+        setQuery("-- Escribe tu código SQL aquí\n");
+        loadSeed(currentLesson.seed);
+      } else if (appMode === 'explorer') {
+        setResults(null);
+        setQueryError(null);
+        setValidationResult(null);
+        setQuery("-- Modo Explorador Libre\n-- Crea tablas, inserta datos y prueba consultas sin restricciones\n");
+        loadSeed(""); // Clear database for free exploration
+      }
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, currentLesson, appMode]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
 
-    if (!userRes) {
+    if (!userRes && dbError) {
       setResults(null);
       setQueryError(dbError);
       setValidationResult(null);
@@ -45,6 +53,12 @@ function App() {
 
     setResults(userRes);
     setQueryError(null);
+    setValidationResult(null);
+
+    // En modo explorador, no validamos la query
+    if (appMode === 'explorer') {
+      return;
+    }
 
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
@@ -66,21 +80,24 @@ function App() {
 
       <main className="flex-1 flex flex-col min-w-0">
         <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
-          <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
+          <h2 className="text-lg font-semibold">
+            {appMode === 'learning' ? currentLesson.title : "Explorador Libre"}
+          </h2>
         </header>
 
-        <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
-          {/* Left Column: Theory & Task */}
-          <div className="flex flex-col gap-6 overflow-y-auto pr-2">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentLesson.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.3 }}
-                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
-              >
+        <div className={clsx("flex-1 p-6 grid gap-6 overflow-hidden", appMode === 'learning' ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1")}>
+          {/* Left Column: Theory & Task (Only in Learning Mode) */}
+          {appMode === 'learning' && (
+            <div className="flex flex-col gap-6 overflow-y-auto pr-2">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentLesson.id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.3 }}
+                  className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+                >
                 <div className="mb-6">
                   <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
                   <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
@@ -119,11 +136,12 @@ function App() {
                 </div>
               </motion.div>
             )}
-          </div>
+            </div>
+          )}
 
-          {/* Right Column: Editor & Results */}
+          {/* Right Column (or Full Width): Editor & Results */}
           <div className="flex flex-col gap-4 h-full min-h-0">
-            <div className="h-1/2 min-h-[200px] shadow-lg rounded-md">
+            <div className={clsx("min-h-[200px] shadow-lg rounded-md", appMode === 'learning' ? "h-1/2" : "h-2/3")}>
               <SQLEditor
                 query={query}
                 onChange={(v) => setQuery(v || "")}
@@ -131,7 +149,7 @@ function App() {
               />
             </div>
 
-            <div className="h-1/2 min-h-[200px] flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden">
+            <div className={clsx("min-h-[200px] flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden", appMode === 'learning' ? "h-1/2" : "h-1/3")}>
               <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-dark-bg)] flex items-center justify-between">
                 <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
               </div>
