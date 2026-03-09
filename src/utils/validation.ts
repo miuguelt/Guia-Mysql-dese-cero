@@ -15,9 +15,14 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  // 1. Quitar comentarios (línea doble guión y bloque) antes de normalizar
+  // Esto previene que los usuarios "oculten" palabras clave dentro de comentarios
+  const uqClean = userQuery.replace(/--.*$|\/\*[\s\S]*?\*\//gm, '');
+  const eqClean = expectedQuery.replace(/--.*$|\/\*[\s\S]*?\*\//gm, '');
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = uqClean.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = eqClean.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
@@ -29,8 +34,35 @@ export function validateQuery(
   if (eq.includes('group by') && !uq.includes('group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
   }
+  if (eq.includes('having') && !uq.includes('having')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir HAVING." };
+  }
   if (eq.includes('(select') && !uq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
+  }
+  if (eq.includes('order by') && !uq.includes('order by')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir ORDER BY." };
+  }
+  if (eq.includes('limit') && !uq.includes('limit')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir LIMIT." };
+  }
+
+  // Soporte para validación de DDL/TCL:
+  // Si la lección es sobre CREATE INDEX, requerimos que la consulta contenga el keyword.
+  if (eq.includes('type=\'index\'') || eq.includes('type="index"')) {
+    if (!uq.includes('create index')) {
+      return { isSuccess: false, message: "Asegúrate de ejecutar CREATE INDEX antes del SELECT de validación." };
+    }
+  }
+
+  // Soporte para transacciones
+  if (userQuery.toLowerCase().includes('begin transaction') || expectedQuery.toLowerCase().includes('begin transaction') || (expectedResults && expectedResults[0].columns.includes('saldo'))) {
+      if(!uq.includes('begin transaction') && !uq.includes('begin;')) {
+         return { isSuccess: false, message: "Asegúrate de iniciar una transacción con BEGIN TRANSACTION." }
+      }
+      if(!uq.includes('commit') && !uq.includes('commit;')) {
+         return { isSuccess: false, message: "No olvides confirmar tus cambios con COMMIT." }
+      }
   }
 
   // Comparar columnas

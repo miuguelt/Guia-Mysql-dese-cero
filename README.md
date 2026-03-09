@@ -1,73 +1,51 @@
-# React + TypeScript + Vite
+# SQL Master - Plataforma de Aprendizaje Interactivo
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+SQL Master es una plataforma web interactiva y gamificada (Single Page Application - SPA) diseñada para aprender y dominar SQL desde cero hasta nivel experto, directamente desde el navegador, sin necesidad de un servidor backend para la ejecución de consultas.
 
-Currently, two official plugins are available:
+## 🚀 Arquitectura Técnica
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Frontend Framework:** React 19 + TypeScript.
+- **Construcción y PWA:** Vite (compilación ultra rápida) + `vite-plugin-pwa` para funcionamiento sin conexión y persistencia.
+- **Motor de Base de Datos Cliente:** `sql.js` (SQLite compilado a WebAssembly). Ejecución 100% en el navegador de manera segura.
+- **Editor de Código Interactivo:** Monaco Editor (el motor detrás de VS Code) proporcionando resaltado de sintaxis y autocompletado avanzado.
+- **Gestión de Estado:** Zustand con el middleware `persist` (Local Storage) para mantener el progreso del usuario (nivel, experiencia - XP, lecciones completadas, insignias).
+- **Estilos y Animaciones:** Tailwind CSS v4 para diseño responsivo (Mobile-first, Dark mode) y Framer Motion para transiciones suaves y didácticas.
 
-## React Compiler
+## 🎓 Metodología Didáctica
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+El diseño pedagógico se basa en:
+1. **Aprendizaje Basado en Retos:** Cada lección propone un problema práctico con un contexto (ej. un sistema de ventas).
+2. **Validación Inteligente Inmediata:** Un motor de IA (vía `validation.ts`) analiza las consultas y su estructura, despojando comentarios y verificando comandos críticos (DML, DDL, TCL) para dar feedback exacto de qué falló.
+3. **Gamificación y Recompensas:** Un sistema de progresión que otorga Puntos de Experiencia (XP) e Insignias al completar retos, mostrando avance porcentual general.
+4. **Modos de Interacción Dual:**
+   - **Modo Aprender:** El usuario es guiado a través de 4 niveles progresivos (Fundamentos, Intermedio, Avanzado, Maestro).
+   - **Modo Explorador Libre:** Un entorno sandbox para probar queries al azar, crear tablas y visualizar el diagrama de esquema (`SchemaViewer`) que examina dinámicamente el `sqlite_master`.
 
-## Expanding the ESLint configuration
+## 📦 Niveles de Dificultad
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+1. **Fundamentos (Nivel 1):** Introducción a BDs, SELECT, WHERE, ORDER BY, LIMIT.
+2. **Intermedio (Nivel 2):** Joins (Uniones), Agrupaciones (GROUP BY), y Filtros Posteriores (HAVING).
+3. **Avanzado (Nivel 3):** Subconsultas anidadas, Creación de Índices, y Transacciones (BEGIN, COMMIT).
+4. **Maestro (Nivel 4):** Modelado complejo, optimización, y mini-proyectos de la vida real (ej. Sistema de Ventas con múltiples joins).
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## 🛠 Instalación y Despliegue Local
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+1. Clona el repositorio.
+2. Instala las dependencias:
+   ```bash
+   npm install
+   ```
+3. Ejecuta el servidor de desarrollo en local:
+   ```bash
+   npm run dev
+   ```
+4. Para construir la versión de producción (PWA):
+   ```bash
+   npm run build
+   ```
+5. Previsualizar la construcción:
+   ```bash
+   npm run preview
+   ```
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+> **Nota para PWA:** El proyecto requiere que `sql-wasm.wasm` se sirva correctamente en el directorio `/public`.

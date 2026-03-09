@@ -5,10 +5,11 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle, LayoutGrid, BookOpen } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
@@ -19,11 +20,12 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [mode, setMode] = useState<'learning' | 'explorer'>('learning');
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
-    if (isReady && currentLesson) {
+    if (isReady && currentLesson && mode === 'learning') {
       setResults(null);
       setQueryError(null);
       setValidationResult(null);
@@ -46,6 +48,10 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    if (mode === 'explorer') {
+      return; // No validation in free explorer mode
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
     // En este caso, todas las querys esperadas son SELECT, así que está bien.
@@ -56,7 +62,7 @@ function App() {
     setValidationResult(validation);
 
     if (validation.isSuccess) {
-      completeLesson(currentLesson.id);
+      completeLesson(currentLesson.id, 50, currentLesson.level === 4 ? "Master" : undefined);
     }
   };
 
@@ -65,13 +71,38 @@ function App() {
       <Sidebar />
 
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
-          <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
+        <header className="h-14 border-b border-[var(--color-border)] flex items-center justify-between px-6 bg-[var(--color-dark-panel)]">
+          <h2 className="text-lg font-semibold">{mode === 'learning' ? currentLesson.title : 'Modo Explorador Libre'}</h2>
+
+          <div className="flex bg-[var(--color-dark-bg)] rounded-md border border-[var(--color-border)] p-1 shadow-inner">
+            <button
+              onClick={() => setMode('learning')}
+              className={clsx(
+                "flex items-center gap-2 px-3 py-1.5 rounded text-sm font-medium transition-colors",
+                mode === 'learning' ? "bg-[var(--color-primary)] text-white shadow" : "text-[var(--color-text-muted)] hover:text-white"
+              )}
+            >
+              <BookOpen size={16} />
+              Aprender
+            </button>
+            <button
+              onClick={() => setMode('explorer')}
+              className={clsx(
+                "flex items-center gap-2 px-3 py-1.5 rounded text-sm font-medium transition-colors",
+                mode === 'explorer' ? "bg-[var(--color-primary)] text-white shadow" : "text-[var(--color-text-muted)] hover:text-white"
+              )}
+            >
+              <LayoutGrid size={16} />
+              Explorar
+            </button>
+          </div>
         </header>
 
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
-          {/* Left Column: Theory & Task */}
+          {/* Left Column: Theory & Task vs Schema Viewer */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
+            {mode === 'learning' ? (
+              <>
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentLesson.id}
@@ -118,6 +149,10 @@ function App() {
                   <p className="text-sm opacity-90">{validationResult.message}</p>
                 </div>
               </motion.div>
+            )}
+              </>
+            ) : (
+              <SchemaViewer />
             )}
           </div>
 
