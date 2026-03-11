@@ -57,5 +57,5 @@ export function useDatabase() {
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { db, isReady, error, execQuery, loadSeed };
 }
