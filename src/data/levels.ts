@@ -67,11 +67,23 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "5. Creación de Índices",
+    description: "Mejora el rendimiento de las consultas.",
+    theory: "Los índices se usan para recuperar datos de la base de datos muy rápidamente.\n\n`CREATE INDEX idx_nombre ON empleados(nombre);`",
+    task: "Crea un índice llamado `idx_cat` en la columna `categoria` de la tabla `productos` y luego selecciona todo de sqlite_master para comprobar su creación.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
+    `,
+    expectedQuery: "CREATE INDEX idx_cat ON productos(categoria); SELECT name, type FROM sqlite_master WHERE type='index';"
+  },
   // Nivel 4: Maestro
   {
     id: "lvl4-1",
     level: 4,
-    title: "5. Subconsultas",
+    title: "6. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +92,33 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "7. Transacciones",
+    description: "Asegurando la integridad de los datos.",
+    theory: "Las transacciones agrupan múltiples operaciones en una sola unidad de trabajo.\n\n`BEGIN TRANSACTION; ... COMMIT;` o `ROLLBACK;`",
+    task: "Inicia una transacción, actualiza el saldo de la cuenta 1 restando 50, suma 50 a la cuenta 2, haz commit y muestra los saldos.",
+    seed: `
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, saldo REAL);
+      INSERT INTO cuentas (id, saldo) VALUES (1, 100), (2, 50);
+    `,
+    expectedQuery: "BEGIN TRANSACTION; UPDATE cuentas SET saldo = saldo - 50 WHERE id = 1; UPDATE cuentas SET saldo = saldo + 50 WHERE id = 2; COMMIT; SELECT * FROM cuentas;"
+  },
+  {
+    id: "lvl4-3",
+    level: 4,
+    title: "8. Mini Proyecto: Sistema Bancario",
+    description: "Integra todo lo aprendido en un caso real.",
+    theory: "En este proyecto, usarás JOINs, funciones de agregación y GROUP BY para analizar los datos de un banco.",
+    task: "Muestra el nombre del cliente y el total de saldo que tiene sumando todas sus cuentas.",
+    seed: `
+      CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT);
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, cliente_id INTEGER, saldo REAL);
+      INSERT INTO clientes (nombre) VALUES ('Juan'), ('Maria');
+      INSERT INTO cuentas (cliente_id, saldo) VALUES (1, 500), (1, 200), (2, 1000);
+    `,
+    expectedQuery: "SELECT clientes.nombre, SUM(cuentas.saldo) as total FROM clientes JOIN cuentas ON clientes.id = cuentas.cliente_id GROUP BY clientes.nombre;"
   }
 ];
