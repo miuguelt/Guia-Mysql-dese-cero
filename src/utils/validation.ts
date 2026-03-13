@@ -15,19 +15,38 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  // Strip SQL comments to prevent bypasses
+  const stripComments = (query: string) => {
+    return query
+      .replace(/--.*$/gm, '') // single-line comments
+      .replace(/\/\*[\s\S]*?\*\//g, ''); // multi-line comments
+  };
+
+  const userQueryClean = stripComments(userQuery);
+  const expectedQueryClean = stripComments(expectedQuery);
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = userQueryClean.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = expectedQueryClean.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
+  }
+  if (eq.includes('order by') && !uq.includes('order by')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir ORDER BY." };
+  }
+  if (eq.includes('limit') && !uq.includes('limit')) {
+    return { isSuccess: false, message: "Tu consulta debe usar LIMIT." };
   }
   if (eq.includes('join') && !uq.includes('join')) {
     return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
   }
   if (eq.includes('group by') && !uq.includes('group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
+  }
+  if (eq.includes('having') && !uq.includes('having')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir la cláusula HAVING." };
   }
   if (eq.includes('(select') && !uq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
