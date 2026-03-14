@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,7 +13,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
-  const { currentLessonId, completeLesson } = useStore();
+  const { currentLessonId, completeLesson, mode } = useStore();
   const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
 
   const [query, setQuery] = useState("");
@@ -23,14 +24,14 @@ function App() {
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
-    if (isReady && currentLesson) {
+    if (isReady && currentLesson && mode === 'learning') {
       setResults(null);
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, currentLesson, mode]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
@@ -46,10 +47,17 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    // En modo explorador, solo ejecutamos la consulta y no validamos.
+    if (mode === 'explorer') {
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    // Reload seed before expected query to prevent state bleeding
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Reload seed again to clean up any changes made by the expected query or user query
+    loadSeed(currentLesson.seed);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -66,14 +74,16 @@ function App() {
 
       <main className="flex-1 flex flex-col min-w-0">
         <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
-          <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
+          <h2 className="text-lg font-semibold">{mode === 'learning' ? currentLesson.title : 'Explorador Libre'}</h2>
         </header>
 
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
-          {/* Left Column: Theory & Task */}
+          {/* Left Column: Theory & Task or SchemaViewer */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
-            <AnimatePresence mode="wait">
-              <motion.div
+            {mode === 'learning' ? (
+              <>
+                <AnimatePresence mode="wait">
+                  <motion.div
                 key={currentLesson.id}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -112,12 +122,16 @@ function App() {
                   <XCircle size={24} className="shrink-0 mt-0.5" />
                 )}
                 <div>
-                  <h4 className="font-bold text-lg mb-1">
-                    {validationResult.isSuccess ? "¡Misión Cumplida!" : "Algo no está bien"}
-                  </h4>
-                  <p className="text-sm opacity-90">{validationResult.message}</p>
-                </div>
-              </motion.div>
+                    <h4 className="font-bold text-lg mb-1">
+                      {validationResult.isSuccess ? "¡Misión Cumplida!" : "Algo no está bien"}
+                    </h4>
+                    <p className="text-sm opacity-90">{validationResult.message}</p>
+                  </div>
+                </motion.div>
+              )}
+            </>
+            ) : (
+              <SchemaViewer execQuery={execQuery} />
             )}
           </div>
 

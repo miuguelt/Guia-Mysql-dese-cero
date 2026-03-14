@@ -80,5 +80,33 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "6. Transacciones",
+    description: "Asegura la integridad de los datos.",
+    theory: "Las transacciones agrupan varias operaciones SQL en una sola unidad de trabajo.\n\n`BEGIN TRANSACTION;\nUPDATE cuentas SET saldo = saldo - 100 WHERE id = 1;\nUPDATE cuentas SET saldo = saldo + 100 WHERE id = 2;\nCOMMIT;`",
+    task: "Transfiere 50 del cliente 1 al cliente 2. Escribe BEGIN TRANSACTION, haz los dos UPDATEs, COMMIT y finalmente un SELECT * FROM cuentas para ver el resultado.",
+    seed: `
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, saldo REAL);
+      INSERT INTO cuentas (saldo) VALUES (200), (100);
+    `,
+    expectedQuery: "BEGIN TRANSACTION; UPDATE cuentas SET saldo = saldo - 50 WHERE id = 1; UPDATE cuentas SET saldo = saldo + 50 WHERE id = 2; COMMIT; SELECT * FROM cuentas;"
+  },
+  {
+    id: "lvl4-3",
+    level: 4,
+    title: "7. Mini-proyecto: Sistema Bancario",
+    description: "Aplica todo lo aprendido en un escenario complejo.",
+    theory: "Un sistema bancario requiere llevar registro de clientes, cuentas y transacciones con alta precisión.\n\nRecuerda usar JOIN para ver datos relacionados y funciones de agregación para totales.",
+    task: "Muestra el nombre del cliente y el total de saldo que tiene en TODAS sus cuentas juntas (suma). Filtra solo los clientes con un total mayor a 1000.",
+    seed: `
+      CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT);
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, cliente_id INTEGER, saldo REAL);
+      INSERT INTO clientes (nombre) VALUES ('Ana'), ('Carlos'), ('Luis');
+      INSERT INTO cuentas (cliente_id, saldo) VALUES (1, 500), (1, 600), (2, 2000), (3, 50);
+    `,
+    expectedQuery: "SELECT clientes.nombre, SUM(cuentas.saldo) as total FROM clientes JOIN cuentas ON clientes.id = cuentas.cliente_id GROUP BY clientes.nombre HAVING SUM(cuentas.saldo) > 1000;"
   }
 ];
