@@ -5,40 +5,53 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
-  const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { currentLessonId, completeLesson, appMode } = useStore();
+  const { isReady, execQuery, loadSeed } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [refreshSchema, setRefreshSchema] = useState(0);
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
-    if (isReady && currentLesson) {
+    if (isReady && appMode === 'learning' && currentLesson) {
       setResults(null);
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+    } else if (isReady && appMode === 'explorer') {
+      setResults(null);
+      setQueryError(null);
+      setValidationResult(null);
+      setQuery("-- Explora libremente la Base de Datos\n");
+      loadSeed(""); // Clear database
+      setRefreshSchema(s => s + 1);
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, currentLesson, appMode]);
 
   const handleRunQuery = () => {
-    // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    if (appMode === 'learning') {
+      // Refresh DB state before validation incase user polluted it
+      loadSeed(currentLesson.seed);
+    }
 
-    if (!userRes) {
+    const { results: userRes, error: userError } = execQuery(query);
+
+    if (userError) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userError);
       setValidationResult(null);
       return;
     }
@@ -46,18 +59,29 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    if (appMode === 'learning') {
+      // Expected result evaluation for learning mode
+      // Refresh seed again so expected query has fresh DB state
+      loadSeed(currentLesson.seed);
+      const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
 
-    // 3. Validar
-    const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
-    setValidationResult(validation);
+      const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
+      setValidationResult(validation);
 
-    if (validation.isSuccess) {
-      completeLesson(currentLesson.id);
+      if (validation.isSuccess) {
+        completeLesson(currentLesson.id);
+      }
+    } else {
+       // Explorer Mode updates
+       setRefreshSchema(s => s + 1);
     }
+  };
+
+  const clearExplorerDB = () => {
+     loadSeed("");
+     setRefreshSchema(s => s + 1);
+     setResults(null);
+     setQueryError(null);
   };
 
   return (
@@ -65,13 +89,22 @@ function App() {
       <Sidebar />
 
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
-          <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
+        <header className="h-14 border-b border-[var(--color-border)] flex items-center justify-between px-6 bg-[var(--color-dark-panel)]">
+          <h2 className="text-lg font-semibold">
+            {appMode === 'learning' ? currentLesson.title : 'Explorer Mode'}
+          </h2>
+          {appMode === 'explorer' && (
+            <button onClick={clearExplorerDB} className="flex items-center gap-2 text-sm text-[var(--color-error)] hover:bg-[var(--color-error)]/10 px-3 py-1.5 rounded-md transition-colors">
+              <Trash2 size={16} /> Clear Database
+            </button>
+          )}
         </header>
 
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
-          {/* Left Column: Theory & Task */}
+          {/* Left Column: Theory & Task (Learning Mode) OR Schema (Explorer Mode) */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
+            {appMode === 'learning' ? (
+              <>
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentLesson.id}
@@ -118,6 +151,10 @@ function App() {
                   <p className="text-sm opacity-90">{validationResult.message}</p>
                 </div>
               </motion.div>
+            )}
+            </>
+            ) : (
+               <SchemaViewer execQuery={execQuery} refreshTrigger={refreshSchema} />
             )}
           </div>
 
