@@ -15,19 +15,20 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  // Strip comments (--) and (/* */) to prevent keywords in comments bypassing validation
+  const uqClean = userQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const eqClean = expectedQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = uqClean.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = eqClean.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
-  }
-  if (eq.includes('join') && !uq.includes('join')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
-  }
-  if (eq.includes('group by') && !uq.includes('group by')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
+  const requiredKeywords = ['where', 'join', 'group by', 'having', 'create index', 'begin transaction', 'commit'];
+  for (const keyword of requiredKeywords) {
+    if (eq.includes(keyword) && !uq.includes(keyword)) {
+      return { isSuccess: false, message: `Tu consulta debe incluir la cláusula ${keyword.toUpperCase()}.` };
+    }
   }
   if (eq.includes('(select') && !uq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };

@@ -53,25 +53,51 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT clientes.nombre, pedidos.total FROM clientes JOIN pedidos ON clientes.id = pedidos.cliente_id;"
   },
+  {
+    id: "lvl2-2",
+    level: 2,
+    title: "4. Filtrando Grupos (HAVING)",
+    description: "Uso de HAVING con GROUP BY.",
+    theory: "`HAVING` es como `WHERE` pero se usa con `GROUP BY` para filtrar grupos de resultados en lugar de filas individuales.\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento HAVING COUNT(*) > 5;`",
+    task: "Encuentra las categorías que tienen más de un producto en la tabla `productos`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
+      INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica'), ('Silla', 'Muebles'), ('Teclado', 'Electronica'), ('Mesa', 'Muebles');
+    `,
+    expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria HAVING COUNT(*) > 1;"
+  },
   // Nivel 3: Avanzado
   {
     id: "lvl3-1",
     level: 3,
-    title: "4. Agrupación (GROUP BY)",
-    description: "Agrupa resultados para aplicar funciones como SUM o COUNT.",
-    theory: "`GROUP BY` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;`",
-    task: "Cuenta cuántos productos hay en cada categoría usando la tabla `productos`.",
+    title: "5. Creando Índices",
+    description: "Acelera las consultas creando índices.",
+    theory: "Los índices en una base de datos funcionan como el índice de un libro, permitiendo encontrar datos más rápido.\n\n`CREATE INDEX idx_nombre ON empleados(nombre);`\n\n*Nota: Para validar el reto, primero crea el índice y luego ejecuta un SELECT.*",
+    task: "Crea un índice llamado `idx_cat` en la columna `categoria` de la tabla `productos`. Después, selecciona todos los productos.",
     seed: `
       CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
-      INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica'), ('Silla', 'Muebles');
+      INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica');
     `,
-    expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
+    expectedQuery: "CREATE INDEX idx_cat ON productos(categoria); SELECT * FROM productos;"
+  },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "6. Transacciones (TCL)",
+    description: "Asegura la integridad de los datos usando transacciones.",
+    theory: "Las transacciones agrupan varias operaciones SQL en una sola unidad de trabajo.\n\n`BEGIN TRANSACTION;`\n`UPDATE cuentas SET saldo = saldo - 100 WHERE id = 1;`\n`COMMIT;`\n\n*Nota: Para validar el reto, finaliza con un SELECT para ver los cambios.*",
+    task: "Inicia una transacción, actualiza el `saldo` del usuario con `id = 1` restando 50, confirma la transacción (COMMIT) y luego selecciona toda la tabla `cuentas`.",
+    seed: `
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, saldo REAL);
+      INSERT INTO cuentas (saldo) VALUES (500), (200);
+    `,
+    expectedQuery: "BEGIN TRANSACTION; UPDATE cuentas SET saldo = saldo - 50 WHERE id = 1; COMMIT; SELECT * FROM cuentas;"
   },
   // Nivel 4: Maestro
   {
     id: "lvl4-1",
     level: 4,
-    title: "5. Subconsultas",
+    title: "7. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +106,20 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "8. Mini-proyecto: Sistema de Ventas",
+    description: "Resuelve un problema complejo de negocio.",
+    theory: "En el mundo real, a menudo necesitas combinar JOINs, GROUP BY, funciones agregadas y ordenamiento para generar reportes valiosos.",
+    task: "Muestra el nombre de cada cliente y el monto total que han gastado (como 'total_gastado'). Solo incluye clientes que han gastado más de 100 en total. Ordena el resultado por 'total_gastado' de forma descendente.",
+    seed: `
+      CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT);
+      CREATE TABLE ordenes (id INTEGER PRIMARY KEY, cliente_id INTEGER, monto REAL);
+      INSERT INTO clientes (nombre) VALUES ('Empresa A'), ('Startup B'), ('Local C');
+      INSERT INTO ordenes (cliente_id, monto) VALUES (1, 150), (1, 200), (2, 50), (3, 300), (2, 20);
+    `,
+    expectedQuery: "SELECT clientes.nombre, SUM(ordenes.monto) as total_gastado FROM clientes JOIN ordenes ON clientes.id = ordenes.cliente_id GROUP BY clientes.id HAVING total_gastado > 100 ORDER BY total_gastado DESC;"
   }
 ];
