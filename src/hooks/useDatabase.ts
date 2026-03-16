@@ -32,18 +32,37 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null; error: string | null } => {
     if (!db) {
-      setError("Database is not ready");
-      return null;
+      const errMsg = "Database is not ready";
+      setError(errMsg);
+      return { results: null, error: errMsg };
     }
     try {
       setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      setError(errMsg);
+      return { results: null, error: errMsg };
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const res = db.exec("SELECT name FROM sqlite_master WHERE type='table';");
+      if (res.length > 0 && res[0].values) {
+        res[0].values.forEach((row) => {
+          const tableName = row[0] as string;
+          if (tableName !== 'sqlite_sequence') {
+            db.run(`DROP TABLE IF EXISTS ${tableName};`);
+          }
+        });
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting db:", err);
     }
   }, [db]);
 
@@ -52,10 +71,10 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
