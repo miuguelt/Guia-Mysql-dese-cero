@@ -13,7 +13,7 @@ import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { isReady, error: dbError, execQuery, loadSeed, resetDb } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
@@ -28,28 +28,44 @@ function App() {
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
+      resetDb();
       loadSeed(currentLesson.seed);
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, currentLesson, resetDb]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error: userErr } = execQuery(query);
 
-    if (!userRes) {
+    if (userErr) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userErr);
       setValidationResult(null);
       return;
     }
 
-    setResults(userRes);
-    setQueryError(null);
+    // Si la query es DDL/TCL (no devuelve resultados pero es valida)
+    if (!userRes) {
+        setResults([]);
+        setQueryError(null);
+    } else {
+        setResults(userRes);
+        setQueryError(null);
+    }
+
 
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Recargar el seed antes de ejecutar la expected query para evitar bleeding
+    resetDb();
+    loadSeed(currentLesson.seed);
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
+
+    // Restore the database state back to what the user had (seed + user query)
+    resetDb();
+    loadSeed(currentLesson.seed);
+    // Try to re-run user query to restore state if it was a modification
+    // Note: It's safer to just run the user query again to get back the state.
+    execQuery(query);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
