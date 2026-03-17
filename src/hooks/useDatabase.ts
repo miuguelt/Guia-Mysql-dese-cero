@@ -38,24 +38,41 @@ export function useDatabase() {
       return null;
     }
     try {
-      setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      setError(errorMessage);
       return null;
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const results = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (results.length > 0 && results[0].values) {
+        for (const row of results[0].values) {
+          db.run(`DROP TABLE IF EXISTS ${row[0]};`);
+        }
+      }
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      console.error("Error resetting db:", errorMessage);
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
+      resetDb();
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      setError(`Seed Error: ${errorMessage}`);
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
