@@ -5,9 +5,13 @@ interface ProgressState {
   completedLessons: string[];
   currentLevel: number;
   currentLessonId: string;
-  completeLesson: (lessonId: string) => void;
+  appMode: 'learning' | 'free_explorer';
+  xp: number;
+  badges: string[];
+  completeLesson: (lessonId: string, earnedXp: number, badge?: string) => void;
   setCurrentLesson: (lessonId: string) => void;
   setLevel: (level: number) => void;
+  setAppMode: (mode: 'learning' | 'free_explorer') => void;
 }
 
 export const useStore = create<ProgressState>()(
@@ -16,14 +20,29 @@ export const useStore = create<ProgressState>()(
       completedLessons: [],
       currentLevel: 1,
       currentLessonId: 'lvl1-1',
-      completeLesson: (lessonId) =>
-        set((state) => ({
-          completedLessons: state.completedLessons.includes(lessonId)
-            ? state.completedLessons
-            : [...state.completedLessons, lessonId],
-        })),
-      setCurrentLesson: (lessonId) => set({ currentLessonId: lessonId }),
+      appMode: 'learning',
+      xp: 0,
+      badges: [],
+      completeLesson: (lessonId, earnedXp, badge) =>
+        set((state) => {
+          if (state.completedLessons.includes(lessonId)) {
+            return state;
+          }
+          const newCompleted = [...state.completedLessons, lessonId];
+          const newXp = state.xp + earnedXp;
+          const newBadges = badge && !state.badges.includes(badge)
+            ? [...state.badges, badge]
+            : state.badges;
+
+          return {
+            completedLessons: newCompleted,
+            xp: newXp,
+            badges: newBadges,
+          };
+        }),
+      setCurrentLesson: (lessonId) => set({ currentLessonId: lessonId, appMode: 'learning' }),
       setLevel: (level) => set({ currentLevel: level }),
+      setAppMode: (mode) => set({ appMode: mode }),
     }),
     {
       name: 'sql-master-storage',
