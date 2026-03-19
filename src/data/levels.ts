@@ -67,11 +67,21 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "5. Modificando Estructuras (DDL)",
+    description: "Crea tu primera tabla e inserta datos.",
+    theory: "El Data Definition Language (DDL) permite crear y modificar estructuras.\n\n`CREATE TABLE vehiculos (id INTEGER, modelo TEXT);`\n\nEl sistema requiere un resultado para validar, así que al final debes hacer un SELECT.",
+    task: "Crea una tabla `mascotas` con las columnas `id INTEGER PRIMARY KEY` y `nombre TEXT`. Inserta una mascota y haz `SELECT * FROM mascotas;` al final.",
+    seed: ``,
+    expectedQuery: "CREATE TABLE mascotas (id INTEGER PRIMARY KEY, nombre TEXT); INSERT INTO mascotas (nombre) VALUES ('Firulais'); SELECT * FROM mascotas;"
+  },
   // Nivel 4: Maestro
   {
     id: "lvl4-1",
     level: 4,
-    title: "5. Subconsultas",
+    title: "6. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +90,18 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "7. Transacciones y Control (TCL)",
+    description: "Manejo seguro de datos.",
+    theory: "Las transacciones agrupan múltiples operaciones asegurando que todas se cumplan o ninguna (ACID).\n\n`BEGIN TRANSACTION; ... COMMIT;`",
+    task: "Inicia una transacción, actualiza el saldo de la cuenta 1 restando 50, y suma 50 a la cuenta 2. Haz COMMIT. Al final haz `SELECT * FROM cuentas;`",
+    seed: `
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, saldo REAL);
+      INSERT INTO cuentas (saldo) VALUES (100), (50);
+    `,
+    expectedQuery: "BEGIN TRANSACTION; UPDATE cuentas SET saldo = saldo - 50 WHERE id = 1; UPDATE cuentas SET saldo = saldo + 50 WHERE id = 2; COMMIT; SELECT * FROM cuentas;"
   }
 ];
