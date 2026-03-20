@@ -67,11 +67,37 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
-  // Nivel 4: Maestro
   {
-    id: "lvl4-1",
-    level: 4,
-    title: "5. Subconsultas",
+    id: "lvl2-2",
+    level: 2,
+    title: "4. Funciones agregadas (SUM, AVG, MIN, MAX)",
+    description: "Usa funciones para calcular totales, promedios y extremos.",
+    theory: "Las funciones agregadas operan sobre un conjunto de resultados y devuelunt un solo valor.\n\n`SELECT AVG(salario) FROM empleados;`",
+    task: "Calcula el precio promedio de todos los productos en la tabla `productos`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 110);
+    `,
+    expectedQuery: "SELECT AVG(precio) FROM productos;"
+  },
+  // Nivel 3: Avanzado
+  {
+    id: "lvl3-1",
+    level: 3,
+    title: "5. Agrupación (GROUP BY)",
+    description: "Agrupa resultados para aplicar funciones como SUM o COUNT.",
+    theory: "`GROUP BY` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;`",
+    task: "Cuenta cuántos productos hay en cada categoría usando la tabla `productos`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
+      INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica'), ('Silla', 'Muebles');
+    `,
+    expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
+  },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "6. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +106,21 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  // Nivel 4: Maestro
+  {
+    id: "lvl4-1",
+    level: 4,
+    title: "7. Mini Proyecto: Sistema Bancario",
+    description: "Aplica tus conocimientos en un escenario real.",
+    theory: "Las transacciones bancarias requieren sumar y restar saldos y relacionar cuentas con clientes.\n\nUsa todo lo que has aprendido: JOINs, funciones de agregación y GROUP BY.",
+    task: "Muestra el nombre de cada cliente y el saldo total de todas sus cuentas bancarias. Las tablas son `clientes` y `cuentas`.",
+    seed: `
+      CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT);
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, cliente_id INTEGER, saldo REAL);
+      INSERT INTO clientes (nombre) VALUES ('Ana'), ('Carlos'), ('Luis');
+      INSERT INTO cuentas (cliente_id, saldo) VALUES (1, 1000.0), (1, 500.5), (2, 200.0), (3, 0.0);
+    `,
+    expectedQuery: "SELECT clientes.nombre, SUM(cuentas.saldo) FROM clientes JOIN cuentas ON clientes.id = cuentas.cliente_id GROUP BY clientes.id;"
   }
 ];

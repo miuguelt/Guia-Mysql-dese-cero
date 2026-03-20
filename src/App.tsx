@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,8 +13,8 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
-  const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { currentLessonId, completeLesson, mode } = useStore();
+  const { isReady, error: dbError, execQuery, loadSeed, resetDb } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
@@ -23,14 +24,18 @@ function App() {
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
-    if (isReady && currentLesson) {
+    if (isReady) {
       setResults(null);
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      if (mode === 'learning' && currentLesson) {
+        loadSeed(currentLesson.seed);
+      } else if (mode === 'explorer') {
+        resetDb();
+      }
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, resetDb, currentLesson, mode]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
@@ -46,17 +51,19 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    if (mode === 'learning') {
+      // 2. Ejecutar la query esperada para comparar (en background)
+      // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
+      // En este caso, todas las querys esperadas son SELECT, así que está bien.
+      const expectedRes = execQuery(currentLesson.expectedQuery);
 
-    // 3. Validar
-    const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
-    setValidationResult(validation);
+      // 3. Validar
+      const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
+      setValidationResult(validation);
 
-    if (validation.isSuccess) {
-      completeLesson(currentLesson.id);
+      if (validation.isSuccess) {
+        completeLesson(currentLesson.id);
+      }
     }
   };
 
@@ -66,14 +73,16 @@ function App() {
 
       <main className="flex-1 flex flex-col min-w-0">
         <header className="h-14 border-b border-[var(--color-border)] flex items-center px-6 bg-[var(--color-dark-panel)]">
-          <h2 className="text-lg font-semibold">{currentLesson.title}</h2>
+          <h2 className="text-lg font-semibold">{mode === 'learning' ? currentLesson.title : 'Explorador Libre'}</h2>
         </header>
 
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
-          {/* Left Column: Theory & Task */}
+          {/* Left Column: Theory & Task or Schema */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
-            <AnimatePresence mode="wait">
-              <motion.div
+            {mode === 'learning' ? (
+              <>
+                <AnimatePresence mode="wait">
+                  <motion.div
                 key={currentLesson.id}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -92,11 +101,11 @@ function App() {
                   <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
                   <p className="text-lg">{currentLesson.task}</p>
                 </div>
-              </motion.div>
-            </AnimatePresence>
+                  </motion.div>
+                </AnimatePresence>
 
-            {validationResult && (
-              <motion.div
+                {validationResult && (
+                  <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 className={clsx(
@@ -117,7 +126,13 @@ function App() {
                   </h4>
                   <p className="text-sm opacity-90">{validationResult.message}</p>
                 </div>
-              </motion.div>
+                  </motion.div>
+                )}
+              </>
+            ) : (
+              <div className="h-full">
+                <SchemaViewer execQuery={execQuery} />
+              </div>
             )}
           </div>
 
