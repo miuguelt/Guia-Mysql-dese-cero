@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,6 +20,7 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState<number>(Date.now());
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
@@ -40,11 +42,18 @@ function App() {
       setResults(null);
       setQueryError(dbError);
       setValidationResult(null);
+      setLastRun(Date.now());
       return;
     }
 
     setResults(userRes);
     setQueryError(null);
+    setLastRun(Date.now());
+
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult(null);
+      return;
+    }
 
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
@@ -89,13 +98,19 @@ function App() {
                 </div>
 
                 <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
-                  <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
+                  <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">
+                    {currentLesson.isFreeExplorer ? "Exploración Libre" : "Tu Misión"}
+                  </h3>
                   <p className="text-lg">{currentLesson.task}</p>
                 </div>
+
+                {currentLesson.isFreeExplorer && (
+                  <SchemaViewer lastRun={lastRun} />
+                )}
               </motion.div>
             </AnimatePresence>
 
-            {validationResult && (
+            {!currentLesson.isFreeExplorer && validationResult && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
