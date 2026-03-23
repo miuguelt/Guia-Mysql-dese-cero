@@ -15,22 +15,34 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  // Strip SQL comments (-- and /* ... */)
+  const stripComments = (sql: string) => {
+    return sql.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  };
+
+  const userQueryClean = stripComments(userQuery);
+  const expectedQueryClean = stripComments(expectedQuery);
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = userQueryClean.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = expectedQueryClean.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
-  }
-  if (eq.includes('join') && !uq.includes('join')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
-  }
-  if (eq.includes('group by') && !uq.includes('group by')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
-  }
-  if (eq.includes('(select') && !uq.includes('(select')) {
-    return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
+  // We use word boundaries \b where applicable to ensure we don't match substrings (e.g. 'where' inside a string or column name like 'nowhere')
+  const keywordChecks = [
+    { keyword: 'where', regex: /\bwhere\b/ },
+    { keyword: 'join', regex: /\bjoin\b/ },
+    { keyword: 'group by', regex: /\bgroup\s+by\b/ },
+    { keyword: 'having', regex: /\bhaving\b/ },
+    { keyword: 'order by', regex: /\border\s+by\b/ },
+    { keyword: 'limit', regex: /\blimit\b/ },
+    { keyword: '(select', regex: /\(\s*select\b/ }
+  ];
+
+  for (const check of keywordChecks) {
+    if (check.regex.test(eq) && !check.regex.test(uq)) {
+      return { isSuccess: false, message: `Tu consulta debe incluir la instrucción o cláusula ${check.keyword.toUpperCase()}.` };
+    }
   }
 
   // Comparar columnas

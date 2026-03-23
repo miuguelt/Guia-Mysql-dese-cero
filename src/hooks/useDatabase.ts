@@ -47,15 +47,37 @@ export function useDatabase() {
     }
   }, [db]);
 
-  const loadSeed = useCallback((seedSql: string) => {
+  const resetDb = useCallback(() => {
     if (!db) return;
     try {
-      db.run(seedSql);
-      setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+      const tablesRes = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (tablesRes.length > 0) {
+        const tableNames = tablesRes[0].values.map(row => row[0] as string);
+        for (const tableName of tableNames) {
+          db.run(`DROP TABLE IF EXISTS "${tableName}";`);
+        }
+      }
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        console.error("Error resetting database:", err.message);
+      }
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  const loadSeed = useCallback((seedSql: string) => {
+    if (!db) return;
+    try {
+      resetDb();
+      if (seedSql.trim()) {
+        db.run(seedSql);
+      }
+      setError(null);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Seed Error: ${err.message}`);
+      }
+    }
+  }, [db, resetDb]);
+
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
