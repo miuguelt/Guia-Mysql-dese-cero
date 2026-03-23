@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -80,5 +81,34 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "6. Mini-proyecto: Sistema Bancario",
+    description: "Proyecto integrador de un sistema bancario simplificado.",
+    theory: "Este mini-proyecto requiere aplicar JOINs, GROUP BY, y funciones agregadas. En un sistema bancario, cada transacción tiene un tipo (ingreso o retiro) y un monto.",
+    task: "Calcula el saldo total de cada cliente. El saldo es la suma de los montos donde el tipo es 'ingreso', menos la suma de los montos donde el tipo es 'retiro'. Muestra el nombre del cliente y su saldo, ordenado por saldo de mayor a menor.",
+    seed: `
+      CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT);
+      CREATE TABLE transacciones (id INTEGER PRIMARY KEY, cliente_id INTEGER, tipo TEXT, monto REAL);
+      INSERT INTO clientes (nombre) VALUES ('Ana'), ('Carlos'), ('Luis');
+      INSERT INTO transacciones (cliente_id, tipo, monto) VALUES
+        (1, 'ingreso', 1000), (1, 'retiro', 200), (1, 'ingreso', 500),
+        (2, 'ingreso', 2000), (2, 'retiro', 1500),
+        (3, 'ingreso', 500), (3, 'retiro', 600);
+    `,
+    expectedQuery: "SELECT c.nombre, SUM(CASE WHEN t.tipo = 'ingreso' THEN t.monto ELSE -t.monto END) as saldo FROM clientes c JOIN transacciones t ON c.id = t.cliente_id GROUP BY c.id ORDER BY saldo DESC;"
+  },
+  {
+    id: "lvl4-3",
+    level: 4,
+    title: "7. Explorador Libre (Sandbox)",
+    description: "Crea tus propias tablas y experimenta libremente.",
+    theory: "¡Felicidades por llegar tan lejos! En este modo explorador, puedes ejecutar cualquier consulta. Crea tablas, inserta datos, y prueba consultas complejas. ¡Tú tienes el control!\n\nUsa la pestaña 'Esquema DB' para ver cómo se actualiza la estructura en tiempo real.",
+    task: "Crea una tabla, inserta algunos datos y realiza una consulta SELECT. (No hay validación estricta aquí).",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];

@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,6 +20,8 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(Date.now());
+  const [activeTab, setActiveTab] = useState<'theory' | 'schema'>('theory');
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
@@ -35,6 +38,7 @@ function App() {
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
+    setLastRun(Date.now());
 
     if (!userRes) {
       setResults(null);
@@ -46,10 +50,21 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({ isSuccess: true, message: "Modo explorador. Consulta ejecutada." });
+      completeLesson(currentLesson.id);
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    // Guardamos el estado actual primero para no corromper la DB con la query esperada si hace cambios
+    // Al ser en memoria, simplemente recargamos el seed original antes y después
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
+
+    // Restaurar el estado de la DB a lo que el usuario hizo
+    loadSeed(currentLesson.seed);
+    execQuery(query);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -72,30 +87,69 @@ function App() {
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
           {/* Left Column: Theory & Task */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentLesson.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.3 }}
-                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+            <div className="flex gap-2 border-b border-[var(--color-border)] pb-2 shrink-0">
+              <button
+                onClick={() => setActiveTab('theory')}
+                className={clsx(
+                  "px-4 py-2 text-sm font-semibold rounded-t-md transition-colors",
+                  activeTab === 'theory'
+                    ? "text-[var(--color-primary)] border-b-2 border-[var(--color-primary)]"
+                    : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                )}
               >
-                <div className="mb-6">
-                  <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
-                  <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
-                    {currentLesson.theory}
-                  </div>
-                </div>
+                Teoría y Misión
+              </button>
+              <button
+                onClick={() => setActiveTab('schema')}
+                className={clsx(
+                  "px-4 py-2 text-sm font-semibold rounded-t-md transition-colors",
+                  activeTab === 'schema'
+                    ? "text-[var(--color-primary)] border-b-2 border-[var(--color-primary)]"
+                    : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                )}
+              >
+                Esquema DB
+              </button>
+            </div>
 
-                <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
-                  <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
-                  <p className="text-lg">{currentLesson.task}</p>
-                </div>
-              </motion.div>
-            </AnimatePresence>
+            <div className="flex-1 overflow-y-auto">
+              <AnimatePresence mode="wait">
+                {activeTab === 'theory' ? (
+                  <motion.div
+                    key={`theory-${currentLesson.id}`}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 20 }}
+                    transition={{ duration: 0.3 }}
+                    className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+                  >
+                    <div className="mb-6">
+                      <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
+                      <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
+                        {currentLesson.theory}
+                      </div>
+                    </div>
 
-            {validationResult && (
+                    <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
+                      <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
+                      <p className="text-lg">{currentLesson.task}</p>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={`schema-${currentLesson.id}`}
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -20 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <SchemaViewer lastRun={lastRun} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {activeTab === 'theory' && validationResult && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
