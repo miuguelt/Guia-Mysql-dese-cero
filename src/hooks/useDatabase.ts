@@ -41,21 +41,51 @@ export function useDatabase() {
       setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("An unknown error occurred");
+      }
       return null;
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const res = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (res.length > 0) {
+        const tables = res[0].values.map(row => row[0] as string);
+        for (const table of tables) {
+          db.run(`DROP TABLE IF EXISTS "${table}";`);
+        }
+      }
+      setError(null);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Reset Error: ${err.message}`);
+      } else {
+        setError("Unknown Reset Error");
+      }
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
+    resetDb();
+    if (!seedSql) return; // Permitir seeds vacíos (ej. Free Explorer mode)
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Seed Error: ${err.message}`);
+      } else {
+        setError("Unknown Seed Error");
+      }
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
