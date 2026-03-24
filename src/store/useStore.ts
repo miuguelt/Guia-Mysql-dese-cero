@@ -5,7 +5,9 @@ interface ProgressState {
   completedLessons: string[];
   currentLevel: number;
   currentLessonId: string;
-  completeLesson: (lessonId: string) => void;
+  xp: number;
+  badges: string[];
+  completeLesson: (lessonId: string, earnedXp?: number, earnedBadge?: string) => void;
   setCurrentLesson: (lessonId: string) => void;
   setLevel: (level: number) => void;
 }
@@ -16,12 +18,26 @@ export const useStore = create<ProgressState>()(
       completedLessons: [],
       currentLevel: 1,
       currentLessonId: 'lvl1-1',
-      completeLesson: (lessonId) =>
-        set((state) => ({
-          completedLessons: state.completedLessons.includes(lessonId)
-            ? state.completedLessons
-            : [...state.completedLessons, lessonId],
-        })),
+      xp: 0,
+      badges: [],
+      completeLesson: (lessonId, earnedXp = 10, earnedBadge) =>
+        set((state) => {
+          if (state.completedLessons.includes(lessonId)) {
+            return state;
+          }
+
+          const newCompleted = [...state.completedLessons, lessonId];
+          const newXp = state.xp + earnedXp;
+          const newBadges = earnedBadge && !state.badges.includes(earnedBadge)
+            ? [...state.badges, earnedBadge]
+            : state.badges;
+
+          return {
+            completedLessons: newCompleted,
+            xp: newXp,
+            badges: newBadges
+          };
+        }),
       setCurrentLesson: (lessonId) => set({ currentLessonId: lessonId }),
       setLevel: (level) => set({ currentLevel: level }),
     }),

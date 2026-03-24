@@ -5,10 +5,11 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle, Trophy } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
@@ -19,6 +20,7 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(Date.now());
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
@@ -29,12 +31,14 @@ function App() {
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+      setLastRun(Date.now());
     }
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
+    setLastRun(Date.now());
 
     if (!userRes) {
       setResults(null);
@@ -46,17 +50,42 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    // Si es explorador libre, no validamos contra una query esperada.
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({ isSuccess: true, message: "Modo explorador libre. ¡Sigue experimentando!" });
+      completeLesson(currentLesson.id, 5); // Otorga un poco de XP por explorar
+      return;
+    }
+
+    // 2. Ejecutar la query esperada para comparar
+    // Recargamos el seed primero para evitar que la query del usuario haya afectado la query esperada (ej. si era un DROP TABLE)
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
+
+    // Restauramos el estado del usuario recargando el seed y corriendo su query otra vez,
+    // o simplemente volvemos al estado inicial limpio y dejamos que la UI le muestre el resultado que obtuvo antes
+    // (Para simplicidad y como el usuario ya vió su resultado, solo cargamos el seed base y corremos su query de nuevo en background si no fue un SELECT)
+    loadSeed(currentLesson.seed);
+    if (!query.toLowerCase().trim().startsWith("select")) {
+      execQuery(query); // Restaurar su estado mutado si era un CREATE/INSERT
+    }
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
     setValidationResult(validation);
 
     if (validation.isSuccess) {
-      completeLesson(currentLesson.id);
+      // Calcular XP y Badge basado en nivel
+      const xp = currentLesson.level * 10;
+      let badge: string | undefined;
+
+      // Asignar insignias si completa el último nivel de su categoría (simplificado)
+      if (currentLesson.id === "lvl1-3") badge = "Fundamentos SQL";
+      if (currentLesson.id === "lvl2-2") badge = "Maestro de los JOINs";
+      if (currentLesson.id === "lvl3-2") badge = "Analista de Datos";
+      if (currentLesson.id === "lvl4-1") badge = "Arquitecto SQL";
+
+      completeLesson(currentLesson.id, xp, badge);
     }
   };
 
@@ -123,7 +152,13 @@ function App() {
 
           {/* Right Column: Editor & Results */}
           <div className="flex flex-col gap-4 h-full min-h-0">
-            <div className="h-1/2 min-h-[200px] shadow-lg rounded-md">
+            {currentLesson.isFreeExplorer && (
+              <div className="h-1/3 min-h-[150px]">
+                <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
+              </div>
+            )}
+
+            <div className={clsx("shadow-lg rounded-md transition-all duration-300", currentLesson.isFreeExplorer ? "h-1/3 min-h-[150px]" : "h-1/2 min-h-[200px]")}>
               <SQLEditor
                 query={query}
                 onChange={(v) => setQuery(v || "")}
@@ -131,7 +166,7 @@ function App() {
               />
             </div>
 
-            <div className="h-1/2 min-h-[200px] flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden">
+            <div className={clsx("flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden transition-all duration-300", currentLesson.isFreeExplorer ? "h-1/3 min-h-[150px]" : "h-1/2 min-h-[200px]")}>
               <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-dark-bg)] flex items-center justify-between">
                 <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
               </div>
