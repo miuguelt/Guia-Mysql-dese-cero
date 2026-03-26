@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,6 +20,7 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState<number>(Date.now());
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
@@ -29,6 +31,7 @@ function App() {
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+      setLastRun(Date.now());
     }
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
@@ -40,16 +43,32 @@ function App() {
       setResults(null);
       setQueryError(dbError);
       setValidationResult(null);
+      setLastRun(Date.now());
       return;
     }
 
     setResults(userRes);
     setQueryError(null);
+    setLastRun(Date.now());
+
+    if ((currentLesson as any).isFreeExplorer) {
+      setValidationResult({
+        isSuccess: true,
+        message: "¡Exploración exitosa! Modo libre."
+      });
+      return;
+    }
 
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+
+    // Si la query es DML o TCL, recargamos la semilla para la expected query
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
+
+    // Volver a cargar el entorno del usuario ejecutando su query
+    loadSeed(currentLesson.seed);
+    execQuery(query);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -123,7 +142,13 @@ function App() {
 
           {/* Right Column: Editor & Results */}
           <div className="flex flex-col gap-4 h-full min-h-0">
-            <div className="h-1/2 min-h-[200px] shadow-lg rounded-md">
+            {/* Schema viewer panel - Optional/Expandable or positioned differently if needed. Adding it here on top */}
+            {(currentLesson as any).isFreeExplorer && (
+              <div className="bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden shrink-0">
+                <SchemaViewer lastRun={lastRun} />
+              </div>
+            )}
+            <div className="h-1/2 min-h-[200px] shadow-lg rounded-md flex-1">
               <SQLEditor
                 query={query}
                 onChange={(v) => setQuery(v || "")}

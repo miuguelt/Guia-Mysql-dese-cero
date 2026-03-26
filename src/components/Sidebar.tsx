@@ -1,29 +1,63 @@
+import { useMemo } from 'react';
 import { useStore } from '../store/useStore';
 import { lessons } from '../data/levels';
 import clsx from 'clsx';
-import { CheckCircle, Circle } from 'lucide-react';
+import { CheckCircle, Circle, Trophy, Star } from 'lucide-react';
+
+const LEVELS = [1, 2, 3, 4];
+const LEVEL_NAMES = ["Fundamentos", "Intermedio", "Avanzado", "Maestro"];
 
 export function Sidebar() {
-  const { currentLessonId, setCurrentLesson, completedLessons } = useStore();
+  const { currentLessonId, setCurrentLesson, completedLessons, xp, badges } = useStore();
 
-  const levels = [1, 2, 3, 4];
-  const levelNames = ["Fundamentos", "Intermedio", "Avanzado", "Maestro"];
+  const groupedLessons = useMemo(() => {
+    const groups: Record<number, typeof lessons> = {};
+    for (const level of LEVELS) {
+      groups[level] = [];
+    }
+    for (const lesson of lessons) {
+      if (groups[lesson.level]) {
+        groups[lesson.level].push(lesson);
+      }
+    }
+    return groups;
+  }, []);
 
   return (
-    <aside className="w-64 bg-[var(--color-dark-panel)] border-r border-[var(--color-border)] h-full overflow-y-auto p-4 flex flex-col gap-6">
+    <aside className="w-64 bg-[var(--color-dark-panel)] border-r border-[var(--color-border)] h-full overflow-y-auto p-4 flex flex-col gap-6 shrink-0">
       <div>
-        <h1 className="text-xl font-bold text-[var(--color-primary)] mb-6">SQL Master</h1>
+        <h1 className="text-xl font-bold text-[var(--color-primary)] mb-2">SQL Master</h1>
+
+        {/* Gamification Stats */}
+        <div className="flex flex-col gap-2 mt-4 bg-[var(--color-dark-bg)] p-3 rounded-lg border border-[var(--color-border)]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1 text-[var(--color-warning)]">
+              <Star size={16} fill="currentColor" />
+              <span className="font-bold text-sm">{xp} XP</span>
+            </div>
+          </div>
+          {badges.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-1">
+              {badges.map(badge => (
+                <div key={badge} className="flex items-center gap-1 bg-[var(--color-dark-panel)] text-xs px-2 py-1 rounded-full border border-[var(--color-primary)]/30 text-[var(--color-primary)]">
+                  <Trophy size={12} />
+                  <span>{badge}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col gap-6">
-        {levels.map((level, idx) => {
-          const levelLessons = lessons.filter(l => l.level === level);
-          if (levelLessons.length === 0) return null;
+        {LEVELS.map((level, idx) => {
+          const levelLessons = groupedLessons[level];
+          if (!levelLessons || levelLessons.length === 0) return null;
 
           return (
             <div key={level}>
               <h2 className="text-sm font-semibold text-[var(--color-text-muted)] uppercase tracking-wider mb-3">
-                Nivel {level}: {levelNames[idx]}
+                Nivel {level}: {LEVEL_NAMES[idx]}
               </h2>
               <div className="flex flex-col gap-2">
                 {levelLessons.map(lesson => {
