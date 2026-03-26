@@ -8,7 +8,7 @@ export function validateQuery(
 ): { isSuccess: boolean; message: string } {
 
   if (!userResults || userResults.length === 0) {
-    return { isSuccess: false, message: "La consulta no devolvió resultados o hay un error de sintaxis." };
+    return { isSuccess: false, message: "La consulta no devolvió resultados o hay un error de sintaxis. Para lecciones DDL/TCL, asegúrate de ejecutar un SELECT al final." };
   }
 
   if (!expectedResults || expectedResults.length === 0) {
@@ -16,8 +16,12 @@ export function validateQuery(
   }
 
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Eliminar comentarios SQL (-- y /* ... */)
+  const cleanUserQuery = userQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const cleanExpectedQuery = expectedQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  const uq = cleanUserQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = cleanExpectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
