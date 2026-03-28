@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import { copyFileSync } from 'fs'
 import { join } from 'path'
 
@@ -17,7 +18,26 @@ export default defineConfig({
           join(__dirname, 'public/sql-wasm.wasm')
         )
       }
-    }
+    },
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['sql-wasm.wasm'],
+      manifest: {
+        name: 'SQL Learning Platform',
+        short_name: 'SQLMaster',
+        description: 'Interactive SQL Learning Platform',
+        theme_color: '#1a1a1a',
+        background_color: '#1a1a1a',
+        display: 'standalone',
+        icons: [
+          {
+            src: 'vite.svg',
+            sizes: '192x192',
+            type: 'image/svg+xml'
+          }
+        ]
+      }
+    })
   ],
   optimizeDeps: {
     exclude: ['@monaco-editor/react']

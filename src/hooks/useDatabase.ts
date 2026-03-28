@@ -3,17 +3,51 @@ import initSqlJs from 'sql.js';
 import type { Database } from 'sql.js';
 import type { QueryResults } from '../types';
 
+const isSafeQuery = (query: string): boolean => {
+  const clean = query
+    .replace(/--.*$/gm, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .trim()
+    .toLowerCase();
+
+  if (!clean) return true; // Let empty queries pass (returns empty results)
+
+  const statements = clean.split(';').map(s => s.trim()).filter(s => s.length > 0);
+
+  // Lista de palabras clave permitidas (se incluyen DML/DDL para permitir Explorador Libre)
+  const allowedStartKeywords = [
+    'select', 'with', 'values', 'pragma', 'explain',
+    'create', 'insert', 'update', 'delete', 'drop',
+    'alter', 'begin', 'commit', 'rollback'
+  ];
+
+  for (const stmt of statements) {
+    const startsWithAllowed = allowedStartKeywords.some(kw => stmt.startsWith(kw));
+    if (!startsWithAllowed) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+import { useStore } from '../store/useStore';
+
 export function useDatabase() {
-  const [db, setDb] = useState<Database | null>(null);
+  const db = useStore(state => state.db);
+  const setDb = useStore(state => state.setDb);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
-    // El magic word mismatch a veces es porque devuelve index.html.
-    // En Vite, el archivo de public/ debe pedirse con barra inicial
-    // y para asegurarnos que no sirva otra cosa añadimos el query string.
+    // Si ya existe db global, solo marcamos listos
+    if (db) {
+      setIsReady(true);
+      return;
+    }
+
     initSqlJs({
       locateFile: () => `/sql-wasm.wasm`
     }).then(SQL => {
@@ -30,20 +64,43 @@ export function useDatabase() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [db, setDb]);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
     if (!db) {
-      setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
+
+    if (!isSafeQuery(query)) {
+      return { results: null, error: "Consulta no permitida o estructura inválida." };
+    }
+
     try {
-      setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        return { results: null, error: err.message };
+      }
+      return { results: null, error: "Error desconocido en la ejecución." };
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables
+      const res = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (res.length > 0) {
+        const tables = res[0].values;
+        for (const table of tables) {
+          const tableName = table[0] as string;
+          // Use double quotes for identifiers in SQLite
+          db.run(`DROP TABLE "${tableName}";`);
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
     }
   }, [db]);
 
@@ -52,10 +109,14 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Seed Error: ${err.message}`);
+      } else {
+        setError("Error desconocido cargando el seed.");
+      }
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }

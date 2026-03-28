@@ -1,13 +1,4 @@
-export interface Lesson {
-  id: string;
-  title: string;
-  description: string;
-  theory: string;
-  task: string;
-  seed: string;
-  expectedQuery: string;
-  level: number;
-}
+import { type Lesson } from '../types';
 
 export const lessons: Lesson[] = [
   // Nivel 1: Fundamentos
@@ -80,5 +71,18 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "6. Explorador Libre",
+    description: "Sandbox para experimentar libremente.",
+    theory: "Bienvenido al Explorador Libre. Aquí puedes crear tus propias tablas, insertar datos, modificar y consultar como desees.\n\nExperimenta creando un esquema completo de ventas o lo que se te ocurra.",
+    task: "Escribe cualquier consulta o script SQL para experimentar. No hay consulta esperada que validar.",
+    seed: `
+      -- Base de datos inicial vacía
+    `,
+    expectedQuery: "SELECT 1;",
+    isFreeExplorer: true
   }
 ];
