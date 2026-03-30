@@ -1,14 +1,27 @@
 import { type QueryResults } from '../types';
 
+export function isSafeQuery(query: string): string {
+  // Elimina comentarios de una línea (-- comentario)
+  let cleanQuery = query.replace(/--.*$/gm, '');
+  // Elimina comentarios multi-línea (/* comentario */)
+  cleanQuery = cleanQuery.replace(/\/\*[\s\S]*?\*\//g, '');
+  return cleanQuery;
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
   expectedQuery: string,
-  expectedResults: QueryResults[] | null
+  expectedResults: QueryResults[] | null,
+  isFreeExplorer: boolean = false
 ): { isSuccess: boolean; message: string } {
 
+  if (isFreeExplorer) {
+    return { isSuccess: true, message: "¡Consulta ejecutada con éxito en modo libre!" };
+  }
+
   if (!userResults || userResults.length === 0) {
-    return { isSuccess: false, message: "La consulta no devolvió resultados o hay un error de sintaxis." };
+    return { isSuccess: false, message: "La consulta no devolvió resultados o hay un error de sintaxis. Si estás modificando datos (INSERT, UPDATE, DELETE) o estructuras (CREATE, DROP, ALTER), asegúrate de hacer un SELECT al final." };
   }
 
   if (!expectedResults || expectedResults.length === 0) {
@@ -16,8 +29,10 @@ export function validateQuery(
   }
 
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const cleanUserQuery = isSafeQuery(userQuery);
+  const uq = cleanUserQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const cleanExpectedQuery = isSafeQuery(expectedQuery);
+  const eq = cleanExpectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
