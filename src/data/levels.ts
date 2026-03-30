@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -67,11 +68,24 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "5. Índices",
+    description: "Mejorando el rendimiento con índices.",
+    theory: "Los índices en bases de datos son como el índice de un libro. Ayudan a encontrar datos rápidamente sin tener que leer cada fila (lo que se llama 'table scan'). \n\n`CREATE INDEX idx_nombre ON usuarios(nombre);`",
+    task: "Crea un índice llamado `idx_categoria` en la columna `categoria` de la tabla `productos`. Después haz un SELECT de toda la tabla para validar el nivel.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
+      INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica'), ('Silla', 'Muebles');
+    `,
+    expectedQuery: "SELECT * FROM productos;"
+  },
   // Nivel 4: Maestro
   {
     id: "lvl4-1",
     level: 4,
-    title: "5. Subconsultas",
+    title: "6. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +94,19 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "7. Explorador Libre (Sandbox)",
+    description: "Modo explorador donde puedes crear tablas e insertar datos libremente.",
+    theory: "En este modo eres libre de explorar la base de datos. Puedes usar `CREATE TABLE`, `INSERT`, `UPDATE`, `DELETE` o simplemente hacer `SELECT`.\n\nNo hay una consulta esperada, ¡solo experimenta! Puedes consultar las tablas creadas mirando el esquema de la derecha.",
+    task: "Escribe la consulta que quieras. ¡Crea una tabla nueva si te apetece!",
+    seed: `
+      CREATE TABLE estudiantes (id INTEGER PRIMARY KEY, nombre TEXT, nota REAL);
+      INSERT INTO estudiantes (nombre, nota) VALUES ('Carlos', 8.5), ('Ana', 9.0);
+    `,
+    expectedQuery: "SELECT * FROM estudiantes;",
+    isFreeExplorer: true
   }
 ];
