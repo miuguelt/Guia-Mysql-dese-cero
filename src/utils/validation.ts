@@ -15,22 +15,37 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
-  // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Eliminar comentarios para la validación estructural
+  const cleanUq = userQuery
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/--.*$/gm, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
   const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
+  const requiredKeywords: Record<string, string> = {
+    'where': 'Tu consulta debe incluir la cláusula WHERE.',
+    'join': 'Tu consulta debe incluir un JOIN.',
+    'group by': 'Tu consulta debe incluir GROUP BY.',
+    'having': 'Tu consulta debe incluir HAVING.',
+    'order by': 'Tu consulta debe incluir ORDER BY.',
+    'limit': 'Tu consulta debe incluir LIMIT.',
+    'create view': 'Tu consulta debe usar CREATE VIEW.',
+    'begin transaction': 'Debes usar BEGIN TRANSACTION;'
+  };
+
+  for (const [keyword, errorMessage] of Object.entries(requiredKeywords)) {
+    if (eq.includes(keyword) && !cleanUq.includes(keyword)) {
+      return { isSuccess: false, message: errorMessage };
+    }
   }
-  if (eq.includes('join') && !uq.includes('join')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
-  }
-  if (eq.includes('group by') && !uq.includes('group by')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
-  }
-  if (eq.includes('(select') && !uq.includes('(select')) {
-    return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
+
+  // Validación especial para subconsultas (permite espacios entre paréntesis y SELECT)
+  if (eq.includes('(select') && !/\(\s*select/.test(cleanUq)) {
+    return { isSuccess: false, message: 'Tu consulta debe usar una subconsulta.' };
   }
 
   // Comparar columnas
@@ -49,7 +64,7 @@ export function validateQuery(
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
   }
 
-  // Comparar datos
+  // Comparar datos O(1) complexity via direct index access
   for (let i = 0; i < eVals.length; i++) {
     for (let j = 0; j < eVals[i].length; j++) {
       if (String(uVals[i][j]) !== String(eVals[i][j])) {

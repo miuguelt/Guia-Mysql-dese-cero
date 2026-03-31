@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,8 +20,9 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState<number>(Date.now());
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = React.useMemo(() => lessons.find(l => l.id === currentLessonId) || lessons[0], [currentLessonId]);
 
   useEffect(() => {
     if (isReady && currentLesson) {
@@ -29,27 +31,41 @@ function App() {
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+      setLastRun(Date.now());
     }
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error: uError } = execQuery(query);
 
-    if (!userRes) {
+    if (uError) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(uError);
       setValidationResult(null);
+      setLastRun(Date.now());
       return;
     }
 
     setResults(userRes);
     setQueryError(null);
+    setLastRun(Date.now());
+
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult(null);
+      return;
+    }
 
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Recargamos el seed para que la query del usuario no afecte la query esperada
+    loadSeed(currentLesson.seed);
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
+
+    // Y volvemos a cargar el seed con la query del usuario para que el explorador
+    // quede en el estado que el usuario lo dejó
+    loadSeed(currentLesson.seed);
+    execQuery(query);
+    setLastRun(Date.now());
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -57,6 +73,29 @@ function App() {
 
     if (validation.isSuccess) {
       completeLesson(currentLesson.id);
+      checkAndAwardBadges();
+    }
+  };
+
+  const checkAndAwardBadges = () => {
+    const { completedLessons, awardBadge, badges } = useStore.getState();
+    const lCount = completedLessons.length;
+
+    if (lCount >= 1 && !badges.includes('first_query')) {
+      awardBadge('first_query');
+    }
+    if (completedLessons.includes('lvl2-1') && !badges.includes('join_master')) {
+      awardBadge('join_master');
+    }
+    if (completedLessons.includes('lvl2-2') && completedLessons.includes('lvl2-3') && !badges.includes('group_guru')) {
+      awardBadge('group_guru');
+    }
+
+    // Check if level 2 is fully complete
+    const level2LessonIds = lessons.filter(l => l.level === 2).map(l => l.id);
+    const completedLevel2 = level2LessonIds.every(id => completedLessons.includes(id));
+    if (completedLevel2 && !badges.includes('sql_knight')) {
+      awardBadge('sql_knight');
     }
   };
 
@@ -94,6 +133,15 @@ function App() {
                 </div>
               </motion.div>
             </AnimatePresence>
+
+            <div className="flex-1 bg-[var(--color-dark-panel)] rounded-lg border border-[var(--color-border)] shadow-lg overflow-hidden flex flex-col min-h-[200px]">
+              <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-dark-bg)] flex items-center justify-between">
+                <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Esquema Actual</span>
+              </div>
+              <div className="flex-1 overflow-hidden">
+                <SchemaViewer lastRun={lastRun} />
+              </div>
+            </div>
 
             {validationResult && (
               <motion.div
