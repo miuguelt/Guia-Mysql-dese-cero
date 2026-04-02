@@ -1,61 +1,93 @@
 import { useState, useEffect, useCallback } from 'react';
 import initSqlJs from 'sql.js';
-import type { Database } from 'sql.js';
+import { useStore } from '../store/useStore';
 import type { QueryResults } from '../types';
 
 export function useDatabase() {
-  const [db, setDb] = useState<Database | null>(null);
+  const dbInstance = useStore((state) => state.dbInstance);
+  const setDbInstance = useStore((state) => state.setDbInstance);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
-    // El magic word mismatch a veces es porque devuelve index.html.
-    // En Vite, el archivo de public/ debe pedirse con barra inicial
-    // y para asegurarnos que no sirva otra cosa añadimos el query string.
+    if (dbInstance) {
+      setIsReady(true);
+      return;
+    }
+
     initSqlJs({
       locateFile: () => `/sql-wasm.wasm`
     }).then(SQL => {
       if (isMounted) {
-        setDb(new SQL.Database());
+        setDbInstance(new SQL.Database());
         setIsReady(true);
       }
-    }).catch(err => {
+    }).catch((err: unknown) => {
       if (isMounted) {
         console.error("Error initializing sql.js:", err);
-        setError(`Error initializing the database engine: ${err.message || 'Unknown error'}. Make sure sql-wasm.wasm is loaded.`);
+        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+        setError(`Error initializing the database engine: ${errorMessage}. Make sure sql-wasm.wasm is loaded.`);
       }
     });
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [dbInstance, setDbInstance]);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
-    if (!db) {
-      setError("Database is not ready");
-      return null;
+  const isSafeQuery = (query: string) => {
+    // Basic check to strip comments
+    const strippedQuery = query.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+    // In free explorer mode, we allow most things, but we might want to restrict certain pragmas etc. if needed later.
+    return strippedQuery.length > 0;
+  };
+
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
+    if (!dbInstance) {
+      return { results: null, error: "Database is not ready" };
     }
     try {
-      setError(null);
-      const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      const results = dbInstance.exec(query) as QueryResults[];
+      return { results, error: null };
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown query error';
+      return { results: null, error: errorMessage };
     }
-  }, [db]);
+  }, [dbInstance]);
+
+  const resetDb = useCallback(() => {
+    if (!dbInstance) return;
+    try {
+      // Get all user tables
+      const res = dbInstance.exec("SELECT name FROM sqlite_master WHERE type='table'");
+      if (res.length > 0) {
+        const tables = res[0].values;
+        tables.forEach(table => {
+          const tableName = table[0];
+          if (tableName && tableName !== 'sqlite_sequence') {
+            dbInstance.run(`DROP TABLE IF EXISTS "${tableName}"`);
+          }
+        });
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
+    }
+  }, [dbInstance]);
 
   const loadSeed = useCallback((seedSql: string) => {
-    if (!db) return;
+    if (!dbInstance) return;
     try {
-      db.run(seedSql);
+      resetDb();
+      if (seedSql.trim().length > 0) {
+        dbInstance.run(seedSql);
+      }
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown seed error';
+      setError(`Seed Error: ${errorMessage}`);
     }
-  }, [db]);
+  }, [dbInstance, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, isSafeQuery, resetDb };
 }

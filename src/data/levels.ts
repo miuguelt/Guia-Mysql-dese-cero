@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -80,5 +81,16 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "6. Explorador Libre",
+    description: "Modo Sandbox para experimentar libremente.",
+    theory: "En este modo eres libre de crear tablas, insertar datos y ejecutar cualquier consulta que desees. ¡Experimenta con lo aprendido!",
+    task: "Crea tablas, inserta datos, actualiza y consulta libremente.",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
