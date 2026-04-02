@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,15 +13,18 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
-  const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { currentLessonId, completeLesson, addXp } = useStore();
+  const { isReady, execQuery, loadSeed, isSafeQuery } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState<number>(Date.now());
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
     if (isReady && currentLesson) {
@@ -29,34 +33,57 @@ function App() {
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+      setLastRun(Date.now());
     }
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
-    // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
-
-    if (!userRes) {
-      setResults(null);
-      setQueryError(dbError);
-      setValidationResult(null);
+    if (!isSafeQuery(query)) {
+      setQueryError("Por favor, escribe una consulta válida.");
       return;
     }
 
-    setResults(userRes);
-    setQueryError(null);
+    // 1. Ejecutar la query del usuario
+    const userRes = execQuery(query);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    if (userRes.error) {
+      setResults(null);
+      setQueryError(userRes.error);
+      setValidationResult(null);
+      setLastRun(Date.now());
+      return;
+    }
+
+    setResults(userRes.results);
+    setQueryError(null);
+    setLastRun(Date.now());
+
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({ isSuccess: true, message: "Consulta ejecutada correctamente en modo explorador." });
+      return;
+    }
+
+    // 2. Ejecutar la query esperada para comparar
+    // Recargamos el estado semilla para evitar que la query del usuario afecte la query esperada
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
 
+    // Y volvemos a aplicar la query del usuario si era DDL/DML,
+    // pero para validación asumimos que la última query era un SELECT.
+    // Para simplificar, recargamos y ejecutamos el usuario de nuevo para que la DB quede como la dejó el usuario.
+    loadSeed(currentLesson.seed);
+    execQuery(query);
+
     // 3. Validar
-    const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
+    const validation = validateQuery(query, userRes.results, currentLesson.expectedQuery, expectedRes.results);
     setValidationResult(validation);
 
     if (validation.isSuccess) {
-      completeLesson(currentLesson.id);
+      const isAlreadyCompleted = useStore.getState().completedLessons.includes(currentLesson.id);
+      if (!isAlreadyCompleted) {
+        completeLesson(currentLesson.id);
+        addXp(10 * currentLesson.level);
+      }
     }
   };
 
@@ -72,6 +99,7 @@ function App() {
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
           {/* Left Column: Theory & Task */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
+            {currentLesson.isFreeExplorer && <SchemaViewer lastRun={lastRun} />}
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentLesson.id}
