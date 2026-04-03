@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,6 +20,7 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState<number>(Date.now());
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
@@ -35,8 +37,9 @@ function App() {
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
+    setLastRun(Date.now());
 
-    if (!userRes) {
+    if (!userRes && dbError) {
       setResults(null);
       setQueryError(dbError);
       setValidationResult(null);
@@ -46,10 +49,19 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult(null);
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    // Recargar seed para evitar que la db se corrompa
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
+
+    // Restablecer la db a como estaba para no afectar futuras consultas
+    loadSeed(currentLesson.seed);
+    execQuery(query);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -131,14 +143,31 @@ function App() {
               />
             </div>
 
-            <div className="h-1/2 min-h-[200px] flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden">
-              <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-dark-bg)] flex items-center justify-between">
-                <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
+            {currentLesson.isFreeExplorer ? (
+               <div className="h-1/2 min-h-[200px]">
+                 <SchemaViewer lastRun={lastRun} />
+               </div>
+            ) : (
+              <div className="h-1/2 min-h-[200px] flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden">
+                <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-dark-bg)] flex items-center justify-between">
+                  <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
+                </div>
+                <div className="flex-1 overflow-auto p-4 bg-[var(--color-dark-bg)]">
+                  <ResultsTable results={results} error={queryError} />
+                </div>
               </div>
-              <div className="flex-1 overflow-auto p-4 bg-[var(--color-dark-bg)]">
-                <ResultsTable results={results} error={queryError} />
+            )}
+
+            {currentLesson.isFreeExplorer && (
+              <div className="h-1/2 min-h-[200px] flex flex-col bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg overflow-hidden mt-4">
+                <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-dark-bg)] flex items-center justify-between">
+                  <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
+                </div>
+                <div className="flex-1 overflow-auto p-4 bg-[var(--color-dark-bg)]">
+                  <ResultsTable results={results} error={queryError} />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </main>
