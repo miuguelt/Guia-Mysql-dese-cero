@@ -15,9 +15,13 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
-  // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Strip comments before checking for keywords
+  const strippedUserQuery = userQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const strippedExpectedQuery = expectedQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  // Normalizar las consultas para verificar estructura básica (lower case y un solo espacio)
+  const uq = strippedUserQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = strippedExpectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
@@ -28,6 +32,21 @@ export function validateQuery(
   }
   if (eq.includes('group by') && !uq.includes('group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
+  }
+  if (eq.includes('having') && !uq.includes('having')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir HAVING." };
+  }
+  if (eq.includes('create index') && !uq.includes('create index')) {
+    return { isSuccess: false, message: "Tu consulta debe usar CREATE INDEX." };
+  }
+  if (eq.includes('begin transaction') && !uq.includes('begin transaction') && !uq.includes('begin')) {
+    return { isSuccess: false, message: "Tu consulta debe usar transacciones (BEGIN TRANSACTION)." };
+  }
+  if (eq.includes('create view') && !uq.includes('create view')) {
+    return { isSuccess: false, message: "Tu consulta debe usar CREATE VIEW." };
+  }
+  if (eq.includes('explain') && !uq.includes('explain')) {
+    return { isSuccess: false, message: "Tu consulta debe usar EXPLAIN." };
   }
   if (eq.includes('(select') && !uq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
