@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -67,10 +68,23 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
-  // Nivel 4: Maestro
   {
-    id: "lvl4-1",
-    level: 4,
+    id: "lvl2-2",
+    level: 2,
+    title: "4. Agrupación (GROUP BY)",
+    description: "Agrupa resultados para aplicar funciones como SUM o COUNT.",
+    theory: "`GROUP BY` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;`",
+    task: "Cuenta cuántos productos hay en cada categoría usando la tabla `productos`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
+      INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica'), ('Silla', 'Muebles');
+    `,
+    expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
+  },
+  // Nivel 3: Avanzado
+  {
+    id: "lvl3-1",
+    level: 3,
     title: "5. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
@@ -80,5 +94,49 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "6. Vistas (VIEWS)",
+    description: "Crear consultas guardadas.",
+    theory: "Una vista es como una tabla virtual basada en el resultado de una consulta SQL.\n\n`CREATE VIEW vista_empleados AS SELECT nombre FROM empleados;`",
+    task: "Crea una vista llamada `vista_caros` que seleccione todos los productos con precio mayor a 40. Luego, ejecuta un `SELECT * FROM vista_caros;` para validar.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
+    `,
+    expectedQuery: "SELECT * FROM productos WHERE precio > 40;"
+  },
+  // Nivel 4: Maestro
+  {
+    id: "lvl4-1",
+    level: 4,
+    title: "7. Mini-proyecto: Sistema de Ventas",
+    description: "Aplica todo lo aprendido en un caso real.",
+    theory: "En el mundo real, los sistemas de ventas involucran clientes, productos, pedidos y detalles de pedidos. \n\nNecesitamos saber qué clientes han comprado 'Laptops'.",
+    task: "Une las tablas `clientes`, `pedidos` y `detalles` para mostrar el nombre del cliente y el producto que compró. Filtra para mostrar solo los que compraron 'Laptop'.",
+    seed: `
+      CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT);
+      CREATE TABLE pedidos (id INTEGER PRIMARY KEY, cliente_id INTEGER);
+      CREATE TABLE detalles (pedido_id INTEGER, producto TEXT);
+      INSERT INTO clientes (nombre) VALUES ('Ana'), ('Carlos'), ('Maria');
+      INSERT INTO pedidos (id, cliente_id) VALUES (1, 1), (2, 2), (3, 3);
+      INSERT INTO detalles (pedido_id, producto) VALUES (1, 'Laptop'), (2, 'Raton'), (3, 'Laptop');
+    `,
+    expectedQuery: "SELECT clientes.nombre, detalles.producto FROM clientes JOIN pedidos ON clientes.id = pedidos.cliente_id JOIN detalles ON pedidos.id = detalles.pedido_id WHERE detalles.producto = 'Laptop';"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "8. Modo Explorador Libre",
+    description: "Crea tus propias tablas y consultas.",
+    theory: "¡Bienvenido al modo explorador libre! Aquí puedes experimentar.\n\nPrueba comandos DDL como `CREATE TABLE`, DML como `INSERT`, o `SELECT` libremente.\n\nNo hay consulta esperada que validar, así que cualquier consulta válida te dará puntos de éxito.",
+    task: "Crea una tabla, inserta datos, y haz una consulta libre.",
+    seed: `
+      -- Base de datos limpia
+    `,
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
