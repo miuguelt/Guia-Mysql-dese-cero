@@ -1,23 +1,44 @@
+import { useMemo } from 'react';
 import { useStore } from '../store/useStore';
 import { lessons } from '../data/levels';
 import clsx from 'clsx';
-import { CheckCircle, Circle } from 'lucide-react';
+import { CheckCircle, Circle, Trophy } from 'lucide-react';
+import type { Lesson } from '../data/levels';
 
 export function Sidebar() {
-  const { currentLessonId, setCurrentLesson, completedLessons } = useStore();
+  const { currentLessonId, setCurrentLesson, completedLessons, xp } = useStore();
 
   const levels = [1, 2, 3, 4];
   const levelNames = ["Fundamentos", "Intermedio", "Avanzado", "Maestro"];
 
+  // Optimize lesson filtering
+  const lessonsByLevel = useMemo(() => {
+    return lessons.reduce((acc, lesson) => {
+      if (!acc[lesson.level]) {
+        acc[lesson.level] = [];
+      }
+      acc[lesson.level].push(lesson);
+      return acc;
+    }, {} as Record<number, Lesson[]>);
+  }, []);
+
   return (
-    <aside className="w-64 bg-[var(--color-dark-panel)] border-r border-[var(--color-border)] h-full overflow-y-auto p-4 flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-bold text-[var(--color-primary)] mb-6">SQL Master</h1>
+    <aside className="w-64 bg-[var(--color-dark-panel)] border-r border-[var(--color-border)] h-full flex flex-col">
+      <div className="p-6 border-b border-[var(--color-border)]">
+        <h1 className="text-xl font-bold text-[var(--color-primary)] mb-4">SQL Master</h1>
+
+        <div className="bg-[var(--color-dark-bg)] rounded-lg p-3 flex items-center justify-between border border-[var(--color-border)]">
+           <div className="flex items-center gap-2">
+             <Trophy size={18} className="text-yellow-500" />
+             <span className="font-bold text-sm">Nivel de XP</span>
+           </div>
+           <span className="font-mono font-bold text-[var(--color-primary)]">{xp}</span>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-6">
+      <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-6">
         {levels.map((level, idx) => {
-          const levelLessons = lessons.filter(l => l.level === level);
+          const levelLessons = lessonsByLevel[level] || [];
           if (levelLessons.length === 0) return null;
 
           return (
