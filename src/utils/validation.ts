@@ -15,9 +15,13 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  // Strip comments before normalizing to prevent bypass
+  const strippedUserQuery = userQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const strippedExpectedQuery = expectedQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = strippedUserQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = strippedExpectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {

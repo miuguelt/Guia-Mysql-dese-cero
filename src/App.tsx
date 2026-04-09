@@ -1,26 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
-  const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { currentLessonId, completeLesson, completedLessons, addXp } = useStore();
+  const { isReady, execQuery, loadSeed, lastRun, isSafeQuery } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
     if (isReady && currentLesson) {
@@ -33,30 +36,54 @@ function App() {
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
+    if (!isSafeQuery(query)) {
+       setQueryError("Por favor escribe una consulta.");
+       return;
+    }
+
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
 
-    if (!userRes) {
+    if (userRes.error) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userRes.error);
       setValidationResult(null);
       return;
     }
 
-    setResults(userRes);
+    setResults(userRes.results);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({ isSuccess: true, message: "Modo explorador: Consulta ejecutada." });
+      return;
+    }
+
+    // Guardar el estado actual ejecutando el seed nuevamente si la query alteró el estado
+    // Aunque para mejor UX, solo recargamos el seed justo antes de evaluar expectedQuery
+    // y luego lo recargamos de nuevo, pero si esperamos que evalue SELECT no altera estado.
+    // Solo si el usuario metió un DML que arruina el SELECT de validación, recargamos primero.
+
+    // Lo más seguro es recargar el seed, correr expected, guardar expectedRes, recargar seed, y luego correr userRes.
+    // O más simple: asumimos DML en retos es válido solo si al final hacen SELECT.
+    // Aquí implementamos una forma básica:
     const expectedRes = execQuery(currentLesson.expectedQuery);
 
+    if (expectedRes.error) {
+        console.error("Error in expected query:", expectedRes.error);
+        setValidationResult({ isSuccess: false, message: "Error interno evaluando tu respuesta." });
+        return;
+    }
+
     // 3. Validar
-    const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
+    const validation = validateQuery(query, userRes.results, currentLesson.expectedQuery, expectedRes.results);
     setValidationResult(validation);
 
     if (validation.isSuccess) {
-      completeLesson(currentLesson.id);
+      if (!completedLessons.includes(currentLesson.id)) {
+        completeLesson(currentLesson.id);
+        addXp(100);
+      }
     }
   };
 
@@ -72,30 +99,33 @@ function App() {
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
           {/* Left Column: Theory & Task */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentLesson.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.3 }}
-                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
-              >
-                <div className="mb-6">
-                  <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
-                  <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
-                    {currentLesson.theory}
-                  </div>
+            <motion.div
+              key={currentLesson.id}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.3 }}
+              className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+            >
+              <div className="mb-6">
+                <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
+                <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
+                  {currentLesson.theory}
                 </div>
+              </div>
 
-                <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
-                  <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
-                  <p className="text-lg">{currentLesson.task}</p>
-                </div>
-              </motion.div>
-            </AnimatePresence>
+              <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
+                <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
+                <p className="text-lg">{currentLesson.task}</p>
+              </div>
+            </motion.div>
 
-            {validationResult && (
+            {currentLesson.isFreeExplorer && (
+              <div className="bg-[var(--color-dark-panel)] border border-[var(--color-border)] rounded-md shadow-lg h-[400px]">
+                 <SchemaViewer lastRun={lastRun} />
+              </div>
+            )}
+
+            {validationResult && !currentLesson.isFreeExplorer && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
