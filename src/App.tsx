@@ -1,14 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
-import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { CheckCircle2, XCircle, Info } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
@@ -19,8 +20,11 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState<number>(Date.now());
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
     if (isReady && currentLesson) {
@@ -28,17 +32,25 @@ function App() {
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      if (!currentLesson.isFreeExplorer) {
+        loadSeed(currentLesson.seed);
+      } else {
+        // Clear DB for free explorer
+        loadSeed("");
+      }
+      setLastRun(Date.now());
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLesson, loadSeed]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error: userErr } = execQuery(query);
 
-    if (!userRes) {
+    setLastRun(Date.now());
+
+    if (userErr) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userErr);
       setValidationResult(null);
       return;
     }
@@ -46,10 +58,22 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Free Explorer Mode: bypass validation
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({
+        isSuccess: true,
+        message: "¡Consulta ejecutada con éxito en modo libre!"
+      });
+      return;
+    }
+
+    // 2. Ejecutar la query esperada para comparar
+    // Reload seed before expected query to avoid bleeding state
+    loadSeed(currentLesson.seed);
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
+
+    // Reload seed after expected query to return to starting state for the user
+    loadSeed(currentLesson.seed);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -70,32 +94,31 @@ function App() {
         </header>
 
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
-          {/* Left Column: Theory & Task */}
+          {/* Left Column: Theory & Task & Schema Viewer */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentLesson.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.3 }}
-                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
-              >
-                <div className="mb-6">
-                  <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
-                  <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
-                    {currentLesson.theory}
-                  </div>
+            <motion.div
+              key={currentLesson.id}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.3 }}
+              className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+            >
+              <div className="mb-6">
+                <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">
+                  {currentLesson.isFreeExplorer ? "Modo Libre" : "Teoría"}
+                </h3>
+                <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
+                  {currentLesson.theory}
                 </div>
+              </div>
 
-                <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
-                  <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
-                  <p className="text-lg">{currentLesson.task}</p>
-                </div>
-              </motion.div>
-            </AnimatePresence>
+              <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
+                <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
+                <p className="text-lg">{currentLesson.task}</p>
+              </div>
+            </motion.div>
 
-            {validationResult && (
+            {validationResult && !currentLesson.isFreeExplorer && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -119,6 +142,26 @@ function App() {
                 </div>
               </motion.div>
             )}
+
+            {currentLesson.isFreeExplorer && validationResult && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-4 rounded-md border flex items-start gap-3 shadow-md bg-[var(--color-primary)]/10 border-[var(--color-primary)]/50 text-[var(--color-primary)]"
+              >
+                <Info size={24} className="shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="font-bold text-lg mb-1">Resultado de la Ejecución</h4>
+                  <p className="text-sm opacity-90">{validationResult.message}</p>
+                </div>
+              </motion.div>
+            )}
+
+            {currentLesson.isFreeExplorer && (
+              <div className="mt-2">
+                <SchemaViewer lastRun={lastRun} execQuery={execQuery} />
+              </div>
+            )}
           </div>
 
           {/* Right Column: Editor & Results */}
@@ -136,7 +179,8 @@ function App() {
                 <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
               </div>
               <div className="flex-1 overflow-auto p-4 bg-[var(--color-dark-bg)]">
-                <ResultsTable results={results} error={queryError} />
+                {/* Free explorer errors are queryErrors */}
+                <ResultsTable results={results} error={queryError || dbError} />
               </div>
             </div>
           </div>

@@ -1,5 +1,18 @@
 import { type QueryResults } from '../types';
 
+export function isSafeQuery(query: string): boolean {
+  // Free Explorer allows all queries
+  return true;
+}
+
+function stripComments(query: string): string {
+  // Remove single line comments --
+  let noComments = query.replace(/--.*$/gm, '');
+  // Remove multi-line comments /* */
+  noComments = noComments.replace(/\/\*[\s\S]*?\*\//g, '');
+  return noComments;
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,9 +28,9 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
-  // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Normalizar las consultas para verificar estructura básica (sin comentarios)
+  const uq = stripComments(userQuery).toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = stripComments(expectedQuery).toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
