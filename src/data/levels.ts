@@ -1,13 +1,4 @@
-export interface Lesson {
-  id: string;
-  title: string;
-  description: string;
-  theory: string;
-  task: string;
-  seed: string;
-  expectedQuery: string;
-  level: number;
-}
+import type { Lesson } from '../types';
 
 export const lessons: Lesson[] = [
   // Nivel 1: Fundamentos
@@ -80,5 +71,17 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  // Explorador Libre
+  {
+    id: "free-explorer",
+    level: 4,
+    title: "Explorador Libre",
+    description: "Modo sandbox para probar consultas libremente.",
+    theory: "En este modo puedes crear tablas, insertar datos y ejecutar cualquier consulta SQL para experimentar con la base de datos.",
+    task: "¡Explora libremente! Crea tablas, inserta datos y haz tus propias consultas.",
+    seed: ``,
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];

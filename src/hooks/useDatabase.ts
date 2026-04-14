@@ -32,30 +32,60 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
     if (!db) {
-      setError("Database is not ready");
-      return null;
+      const msg = "Database is not ready";
+      setError(msg);
+      return { results: null, error: msg };
     }
     try {
       setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg);
+      return { results: null, error: msg };
+    }
+  }, [db]);
+
+  const isSafeQuery = useCallback((query: string): boolean => {
+    const q = query.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').trim().toUpperCase();
+    return q.length > 0;
+  }, []);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const tablesResult = db.exec("SELECT name FROM sqlite_master WHERE type='table' OR type='view'");
+      if (tablesResult.length > 0) {
+        const tables = tablesResult[0].values.map(row => row[0] as string);
+        tables.forEach(table => {
+          if (table !== 'sqlite_sequence') {
+            db.run(`DROP TABLE IF EXISTS "${table}"`);
+            db.run(`DROP VIEW IF EXISTS "${table}"`);
+          }
+        });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("Error resetting database:", msg);
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
-      db.run(seedSql);
+      resetDb();
+      if (seedSql) {
+        db.run(seedSql);
+      }
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Seed Error: ${msg}`);
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb, isSafeQuery };
 }
