@@ -16,7 +16,7 @@ export function validateQuery(
   }
 
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = userQuery.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
