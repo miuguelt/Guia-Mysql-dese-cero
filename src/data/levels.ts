@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -80,5 +81,16 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl-free",
+    level: 4,
+    title: "Explorador Libre Sandbox",
+    description: "Un entorno para crear tus propias tablas y practicar libremente.",
+    theory: "En este modo eres libre de crear tablas (CREATE TABLE), insertar datos (INSERT) y realizar las consultas que desees.\n\nEl explorador a la izquierda mostrará las tablas y columnas que crees en tiempo real.",
+    task: "¡Crea una tabla, inserta algunos datos y haz un SELECT para ver los resultados!",
+    seed: "", // Empty seed for scratchpad
+    expectedQuery: "", // No expected query
+    isFreeExplorer: true
   }
 ];
