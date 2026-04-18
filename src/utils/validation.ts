@@ -1,5 +1,12 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  return sql
+    .replace(/--.*$/gm, '') // Remove single-line comments
+    .replace(/\/\*[\s\S]*?\*\//g, '') // Remove multi-line comments
+    .trim();
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,9 +22,9 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
-  // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Normalizar las consultas para verificar estructura básica (y quitar comentarios)
+  const uq = stripComments(userQuery).toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = stripComments(expectedQuery).toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
