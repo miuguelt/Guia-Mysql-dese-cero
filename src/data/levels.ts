@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -59,7 +60,7 @@ export const lessons: Lesson[] = [
     level: 3,
     title: "4. Agrupación (GROUP BY)",
     description: "Agrupa resultados para aplicar funciones como SUM o COUNT.",
-    theory: "`GROUP BY` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;`",
+    theory: "\`GROUP BY\` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n\`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;\`",
     task: "Cuenta cuántos productos hay en cada categoría usando la tabla `productos`.",
     seed: `
       CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
@@ -67,11 +68,24 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "5. Índices y DDL",
+    description: "Crea índices para optimizar búsquedas y tablas nuevas.",
+    theory: "Para acelerar las búsquedas se utilizan índices con \`CREATE INDEX\`. También puedes crear tablas con \`CREATE TABLE\`.\nNota: Para validar esta lección, después de crear el índice, ejecuta un SELECT * sobre la tabla.\n\n\`CREATE INDEX idx_nombre ON empleados(nombre); SELECT * FROM empleados;\`",
+    task: "Crea un índice llamado \`idx_precio\` en la columna \`precio\` de la tabla \`productos\`, luego haz un \`SELECT * FROM productos\`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
+    `,
+    expectedQuery: "CREATE INDEX idx_precio ON productos(precio); SELECT * FROM productos;"
+  },
   // Nivel 4: Maestro
   {
     id: "lvl4-1",
     level: 4,
-    title: "5. Subconsultas",
+    title: "6. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +94,16 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "7. Explorador Libre",
+    description: "Experimenta libremente con la base de datos.",
+    theory: "Este es el modo sandbox. Puedes crear tablas, insertar datos y ejecutar cualquier consulta SQL soportada por SQLite sin restricciones de validación.",
+    task: "¡Crea las tablas que quieras y experimenta!",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
