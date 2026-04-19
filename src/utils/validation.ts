@@ -1,5 +1,13 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(query: string): string {
+  // Remove single-line comments (-- ...)
+  let stripped = query.replace(/--.*$/gm, '');
+  // Remove multi-line comments (/* ... */)
+  stripped = stripped.replace(/\/\*[\s\S]*?\*\//g, '');
+  return stripped.trim();
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,21 +23,24 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  const cleanUserQuery = stripComments(userQuery);
+  const cleanExpectedQuery = stripComments(expectedQuery);
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = cleanUserQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = cleanExpectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
+  if (/\bwhere\b/.test(eq) && !/\bwhere\b/.test(uq)) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
   }
-  if (eq.includes('join') && !uq.includes('join')) {
+  if (/\bjoin\b/.test(eq) && !/\bjoin\b/.test(uq)) {
     return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
   }
-  if (eq.includes('group by') && !uq.includes('group by')) {
+  if (/\bgroup by\b/.test(eq) && !/\bgroup by\b/.test(uq)) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
   }
-  if (eq.includes('(select') && !uq.includes('(select')) {
+  if (/\b\(select\b/.test(eq) && !/\b\(select\b/.test(uq)) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
 
