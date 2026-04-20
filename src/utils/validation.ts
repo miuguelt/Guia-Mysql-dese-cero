@@ -1,5 +1,53 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  // Un enfoque simple para reemplazar -- pero sin romper strings
+  // No es un parser completo, pero es más seguro
+  let result = '';
+  let inString = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+  let i = 0;
+
+  while (i < sql.length) {
+    if (inString) {
+      result += sql[i];
+      if (sql[i] === "'") inString = false;
+      i++;
+    } else if (inLineComment) {
+      if (sql[i] === '\n') {
+        inLineComment = false;
+        result += '\n';
+      }
+      i++;
+    } else if (inBlockComment) {
+      if (sql[i] === '*' && sql[i + 1] === '/') {
+        inBlockComment = false;
+        i += 2;
+      } else {
+        i++;
+      }
+    } else {
+      if (sql[i] === "'") {
+        inString = true;
+        result += sql[i];
+        i++;
+      } else if (sql[i] === '-' && sql[i + 1] === '-') {
+        inLineComment = true;
+        i += 2;
+      } else if (sql[i] === '/' && sql[i + 1] === '*') {
+        inBlockComment = true;
+        i += 2;
+      } else {
+        result += sql[i];
+        i++;
+      }
+    }
+  }
+
+  return result.trim();
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,9 +63,13 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  // Strip comments before normalizing to prevent security bypasses via comments
+  const cleanUserQuery = stripComments(userQuery);
+  const cleanExpectedQuery = stripComments(expectedQuery);
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = cleanUserQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = cleanExpectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {

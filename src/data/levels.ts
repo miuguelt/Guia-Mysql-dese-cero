@@ -1,13 +1,4 @@
-export interface Lesson {
-  id: string;
-  title: string;
-  description: string;
-  theory: string;
-  task: string;
-  seed: string;
-  expectedQuery: string;
-  level: number;
-}
+import { type Lesson } from '../types';
 
 export const lessons: Lesson[] = [
   // Nivel 1: Fundamentos
@@ -80,5 +71,18 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "6. Explorador Libre",
+    description: "Entorno libre para crear tablas e insertar datos.",
+    theory: "Este es el modo explorador. Puedes crear tablas y hacer consultas libremente. Observa cómo cambia tu esquema cuando creas o borras tablas.",
+    task: "Crea las tablas que quieras y explora sus propiedades.",
+    seed: `
+      CREATE TABLE test_table (id INTEGER PRIMARY KEY, name TEXT);
+    `,
+    expectedQuery: "SELECT 1;",
+    isFreeExplorer: true
   }
 ];
