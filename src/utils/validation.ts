@@ -1,5 +1,54 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  let result = '';
+  let inString = false;
+  let stringChar = '';
+  let i = 0;
+
+  while (i < sql.length) {
+    const char = sql[i];
+    const nextChar = sql[i + 1];
+
+    if (!inString && (char === "'" || char === '"')) {
+      inString = true;
+      stringChar = char;
+      result += char;
+      i++;
+      continue;
+    }
+
+    if (inString && char === stringChar) {
+      inString = false;
+      result += char;
+      i++;
+      continue;
+    }
+
+    if (!inString) {
+      if (char === '-' && nextChar === '-') {
+        while (i < sql.length && sql[i] !== '\n') {
+          i++;
+        }
+        continue;
+      }
+      if (char === '/' && nextChar === '*') {
+        i += 2;
+        while (i < sql.length && !(sql[i] === '*' && sql[i + 1] === '/')) {
+          i++;
+        }
+        i += 2;
+        continue;
+      }
+    }
+
+    result += char;
+    i++;
+  }
+
+  return result;
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -16,8 +65,8 @@ export function validateQuery(
   }
 
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = stripComments(userQuery).toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = stripComments(expectedQuery).toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {

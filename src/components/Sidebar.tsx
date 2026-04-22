@@ -1,13 +1,23 @@
 import { useStore } from '../store/useStore';
 import { lessons } from '../data/levels';
 import clsx from 'clsx';
-import { CheckCircle, Circle } from 'lucide-react';
+import { CheckCircle, Circle, Database } from 'lucide-react';
+import { useMemo } from 'react';
+
+const LEVELS = [1, 2, 3, 4, 5];
+const LEVEL_NAMES = ["Fundamentos", "Intermedio", "Avanzado", "Maestro", "Explorador Libre"];
 
 export function Sidebar() {
   const { currentLessonId, setCurrentLesson, completedLessons } = useStore();
 
-  const levels = [1, 2, 3, 4];
-  const levelNames = ["Fundamentos", "Intermedio", "Avanzado", "Maestro"];
+  const lessonsByLevel = useMemo(() => {
+    const grouped: Record<number, typeof lessons> = {};
+    for (const lesson of lessons) {
+      if (!grouped[lesson.level]) grouped[lesson.level] = [];
+      grouped[lesson.level].push(lesson);
+    }
+    return grouped;
+  }, []);
 
   return (
     <aside className="w-64 bg-[var(--color-dark-panel)] border-r border-[var(--color-border)] h-full overflow-y-auto p-4 flex flex-col gap-6">
@@ -16,14 +26,14 @@ export function Sidebar() {
       </div>
 
       <div className="flex flex-col gap-6">
-        {levels.map((level, idx) => {
-          const levelLessons = lessons.filter(l => l.level === level);
+        {LEVELS.map((level, idx) => {
+          const levelLessons = lessonsByLevel[level] || [];
           if (levelLessons.length === 0) return null;
 
           return (
             <div key={level}>
               <h2 className="text-sm font-semibold text-[var(--color-text-muted)] uppercase tracking-wider mb-3">
-                Nivel {level}: {levelNames[idx]}
+                {level === 5 ? LEVEL_NAMES[idx] : `Nivel ${level}: ${LEVEL_NAMES[idx]}`}
               </h2>
               <div className="flex flex-col gap-2">
                 {levelLessons.map(lesson => {
@@ -39,7 +49,9 @@ export function Sidebar() {
                         isCurrent ? "bg-[var(--color-primary)]/20 text-[var(--color-primary)]" : "hover:bg-[var(--color-dark-bg)] text-[var(--color-text-main)]"
                       )}
                     >
-                      {isCompleted ? (
+                      {lesson.isFreeExplorer ? (
+                         <Database size={16} className={isCurrent ? "text-[var(--color-primary)]" : "text-[var(--color-border)]"} />
+                      ) : isCompleted ? (
                         <CheckCircle size={16} className="text-[var(--color-success)]" />
                       ) : (
                         <Circle size={16} className={isCurrent ? "text-[var(--color-primary)]" : "text-[var(--color-border)]"} />
