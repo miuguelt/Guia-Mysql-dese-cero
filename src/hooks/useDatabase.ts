@@ -3,6 +3,7 @@ import initSqlJs from 'sql.js';
 import type { Database } from 'sql.js';
 import type { QueryResults } from '../types';
 
+
 export function useDatabase() {
   const [db, setDb] = useState<Database | null>(null);
   const [isReady, setIsReady] = useState(false);
@@ -41,9 +42,27 @@ export function useDatabase() {
       setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
       return null;
+    }
+  }, [db]);
+
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const res = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';");
+      if (res.length > 0) {
+        res[0].values.forEach(row => {
+          const name = row[0];
+          const type = row[1];
+          db.run(`DROP ${type === 'view' ? 'VIEW' : 'TABLE'} "${name}";`);
+        });
+      }
+      setError(null);
+    } catch (err: unknown) {
+      setError(`Reset Error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }, [db]);
 
@@ -52,10 +71,10 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }

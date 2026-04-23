@@ -1,5 +1,14 @@
 import { type QueryResults } from '../types';
 
+
+export function stripComments(sql: string): string {
+  // Simplistic approach, fine for standard SQL
+  let out = sql;
+  out = out.replace(/--.*$/gm, '');
+  out = out.replace(/\/\*[\s\S]*?\*\//g, '');
+  return out;
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -16,9 +25,13 @@ export function validateQuery(
   }
 
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = stripComments(userQuery).toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = stripComments(expectedQuery).toLowerCase().replace(/\s+/g, ' ').trim();
 
+
+  // For DDL/TCL tests where expectedQuery contains multiple statements or doesn't start with SELECT
+  // we might want to check if the last statement of the user's query is a SELECT
+  // But for now, if the expected query IS a SELECT, and user doesn't return anything, it fails above.
   // Validaciones de palabras clave por nivel/lección
   if (eq.includes('where') && !uq.includes('where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
@@ -33,17 +46,22 @@ export function validateQuery(
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
 
+  // Handle DDL/TCL requirements: if expected query involves creating, inserting, etc., the user must SELECT to prove it works.
+  // Actually, since userResults[userResults.length - 1] contains the last result, we should compare the last result.
+  const lastUserResult = userResults[userResults.length - 1];
+  const lastExpectedResult = expectedResults[expectedResults.length - 1];
+
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  const uCols = lastUserResult.columns;
+  const eCols = lastExpectedResult.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = lastUserResult.values;
+  const eVals = lastExpectedResult.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
