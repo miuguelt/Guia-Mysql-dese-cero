@@ -1,0 +1,11 @@
+--- src/utils/validation.ts
++++ src/utils/validation.ts
+@@ -48,7 +48,7 @@
+ ): { isSuccess: boolean; message: string } {
+
+   if (!userResults || userResults.length === 0) {
+-    return { isSuccess: false, message: "La consulta no devolvió resultados o hay un error de sintaxis." };
++    return { isSuccess: false, message: "La consulta no devolvió filas de resultados. Asegúrate de ejecutar un SELECT." };
+   }
+
+   if (!expectedResults || expectedResults.length === 0) {

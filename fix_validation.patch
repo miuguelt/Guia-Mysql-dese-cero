@@ -1,0 +1,14 @@
+--- src/App.tsx
++++ src/App.tsx
+@@ -48,9 +48,9 @@
+
+     setLastRun(prev => prev + 1); // trigger schema refresh
+
+-    if (userErr || !userRes || userRes.length === 0) {
++    if (userErr) {
+       setResults(null);
+-      setQueryError(userErr || "La consulta no devolvió resultados");
++      setQueryError(userErr);
+       setValidationResult(null);
+       return;
+     }
