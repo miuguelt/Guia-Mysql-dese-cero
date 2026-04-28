@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -37,11 +38,24 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT * FROM usuarios WHERE edad > 25;"
   },
+  {
+    id: "lvl1-3",
+    level: 1,
+    title: "3. Orden y Límite (ORDER BY & LIMIT)",
+    description: "Ordena los resultados y limita la cantidad.",
+    theory: "Puedes ordenar los resultados con `ORDER BY columna [ASC|DESC]` y limitar el número de filas con `LIMIT número`.\n\n`SELECT * FROM empleados ORDER BY salario DESC LIMIT 5;`",
+    task: "Selecciona los 2 usuarios más jóvenes de la tabla `usuarios`.",
+    seed: `
+      CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT, edad INTEGER);
+      INSERT INTO usuarios (nombre, edad) VALUES ('Ana', 25), ('Carlos', 30), ('Luis', 22), ('Marta', 28), ('Pedro', 19);
+    `,
+    expectedQuery: "SELECT * FROM usuarios ORDER BY edad ASC LIMIT 2;"
+  },
   // Nivel 2: Intermedio
   {
     id: "lvl2-1",
     level: 2,
-    title: "3. Uniendo tablas (JOIN)",
+    title: "4. Uniendo tablas (JOIN)",
     description: "Conecta información de dos tablas usando JOIN.",
     theory: "Las bases de datos relacionales separan datos en diferentes tablas. `JOIN` permite unirlos.\n\n`SELECT e.nombre, d.departamento FROM empleados e JOIN departamentos d ON e.dept_id = d.id;`",
     task: "Une la tabla `clientes` y `pedidos` para mostrar el nombre del cliente y el total de su pedido.",
@@ -53,11 +67,23 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT clientes.nombre, pedidos.total FROM clientes JOIN pedidos ON clientes.id = pedidos.cliente_id;"
   },
-  // Nivel 3: Avanzado
   {
-    id: "lvl3-1",
-    level: 3,
-    title: "4. Agrupación (GROUP BY)",
+    id: "lvl2-2",
+    level: 2,
+    title: "5. Funciones Agregadas",
+    description: "Uso de COUNT, SUM, AVG, MAX, MIN.",
+    theory: "Las funciones agregadas realizan cálculos sobre un conjunto de filas y devuelven un único valor.\n\n`SELECT SUM(salario) FROM empleados;`",
+    task: "Calcula el precio promedio de todos los productos en la tabla `productos`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
+    `,
+    expectedQuery: "SELECT AVG(precio) FROM productos;"
+  },
+  {
+    id: "lvl2-3",
+    level: 2,
+    title: "6. Agrupación (GROUP BY)",
     description: "Agrupa resultados para aplicar funciones como SUM o COUNT.",
     theory: "`GROUP BY` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;`",
     task: "Cuenta cuántos productos hay en cada categoría usando la tabla `productos`.",
@@ -67,11 +93,51 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
+  // Nivel 3: Avanzado
+  {
+    id: "lvl3-1",
+    level: 3,
+    title: "7. Filtrando Grupos (HAVING)",
+    description: "Filtra los resultados después de agruparlos.",
+    theory: "`HAVING` es como `WHERE` pero se aplica a grupos creados por `GROUP BY`.\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento HAVING COUNT(*) > 5;`",
+    task: "Muestra las categorías que tienen más de 1 producto en la tabla `productos`.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
+      INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica'), ('Silla', 'Muebles'), ('Mesa', 'Muebles'), ('Armario', 'Muebles');
+    `,
+    expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria HAVING COUNT(*) > 1;"
+  },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "8. Transacciones",
+    description: "Asegura la integridad de los datos.",
+    theory: "Las transacciones agrupan múltiples operaciones en una sola unidad de trabajo. Si algo falla, se puede revertir (`ROLLBACK`). Si todo está bien, se confirma (`COMMIT`).\n\n`BEGIN TRANSACTION; UPDATE cuenta SET saldo = saldo - 100 WHERE id = 1; COMMIT;`",
+    task: "Inicia una transacción, actualiza el saldo de la cuenta 1 a 500 y terminala con COMMIT. Luego, ejecuta SELECT * FROM cuentas; para validar.",
+    seed: `
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, saldo REAL);
+      INSERT INTO cuentas (saldo) VALUES (1000);
+    `,
+    expectedQuery: "BEGIN TRANSACTION; UPDATE cuentas SET saldo = 500 WHERE id = 1; COMMIT; SELECT * FROM cuentas;"
+  },
+  {
+    id: "lvl3-3",
+    level: 3,
+    title: "9. Índices",
+    description: "Mejora el rendimiento de las consultas.",
+    theory: "Un índice es una estructura de datos que mejora la velocidad de las operaciones de búsqueda.\n\n`CREATE INDEX idx_nombre ON empleados(nombre);`",
+    task: "Crea un índice llamado `idx_correo` en la columna `correo` de la tabla `usuarios`. Luego, haz un SELECT * FROM usuarios; para validar.",
+    seed: `
+      CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT, correo TEXT);
+      INSERT INTO usuarios (nombre, correo) VALUES ('Ana', 'ana@ejemplo.com');
+    `,
+    expectedQuery: "CREATE INDEX idx_correo ON usuarios(correo); SELECT * FROM usuarios;"
+  },
   // Nivel 4: Maestro
   {
     id: "lvl4-1",
     level: 4,
-    title: "5. Subconsultas",
+    title: "10. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +146,17 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  // Nivel 5: Explorador (Sandbox)
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "Explorador Libre",
+    description: "Entorno de experimentación libre.",
+    theory: "Este es un entorno de pruebas. Puedes crear tablas, insertar datos y ejecutar cualquier consulta SQL sin restricciones. Experimenta y observa cómo cambia el esquema de la base de datos.",
+    task: "Crea tus propias tablas y experimenta libremente.",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
