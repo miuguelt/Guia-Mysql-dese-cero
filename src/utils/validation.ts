@@ -19,31 +19,69 @@ export function validateQuery(
   const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
   const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
+  // Helper para validar palabras clave enteras y evitar falsos positivos
+  const hasKeyword = (query: string, keyword: string) => {
+    // Escapar caracteres especiales y crear una regex con bordes de palabra
+    const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escapedKeyword}\\b`, 'i');
+    return regex.test(query);
+  };
+
   // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
+  if (hasKeyword(eq, 'where') && !hasKeyword(uq, 'where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
   }
-  if (eq.includes('join') && !uq.includes('join')) {
+  if (hasKeyword(eq, 'join') && !hasKeyword(uq, 'join')) {
     return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
   }
-  if (eq.includes('group by') && !uq.includes('group by')) {
+  if (hasKeyword(eq, 'group by') && !hasKeyword(uq, 'group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
+  }
+  if (hasKeyword(eq, 'order by') && !hasKeyword(uq, 'order by')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir ORDER BY." };
+  }
+  if (hasKeyword(eq, 'limit') && !hasKeyword(uq, 'limit')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir LIMIT." };
+  }
+  if (hasKeyword(eq, 'having') && !hasKeyword(uq, 'having')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir HAVING." };
+  }
+  if (eq.includes('create index') && !uq.includes('create index')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir CREATE INDEX." };
+  }
+  if (eq.includes('create view') && !uq.includes('create view')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir CREATE VIEW." };
+  }
+  if (eq.includes('begin transaction') && !uq.includes('begin transaction')) {
+    return { isSuccess: false, message: "Tu consulta debe incluir BEGIN TRANSACTION." };
   }
   if (eq.includes('(select') && !uq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
 
+  // Tomar el último resultado para permitir scripts con varias sentencias
+  const lastUserResult = userResults[userResults.length - 1];
+  const lastExpectedResult = expectedResults[expectedResults.length - 1];
+
+  if (!lastUserResult) {
+    return { isSuccess: false, message: "La consulta se ejecutó, pero no devolvió el conjunto de resultados esperado." };
+  }
+
+  if (!lastExpectedResult) {
+    return { isSuccess: false, message: "Error interno: no hay resultados finales esperados." };
+  }
+
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  const uCols = lastUserResult.columns;
+  const eCols = lastExpectedResult.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = lastUserResult.values;
+  const eVals = lastExpectedResult.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };

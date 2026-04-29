@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,6 +20,7 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRunTimestamp, setLastRunTimestamp] = useState<number>(0);
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
@@ -29,13 +31,18 @@ function App() {
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+      setLastRunTimestamp(Date.now());
     }
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
+    setLastRunTimestamp(Date.now());
 
+    // Para operaciones que no devuelven datos (CREATE, INSERT, etc),
+    // sql.js devuelve un array vacío [] si es exitoso,
+    // y userRes es null solo si hay error.
     if (!userRes) {
       setResults(null);
       setQueryError(dbError);
@@ -45,6 +52,15 @@ function App() {
 
     setResults(userRes);
     setQueryError(null);
+
+    // Modo Explorador Libre: No validar contra expectedQuery
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({
+        isSuccess: true,
+        message: "¡Consulta ejecutada correctamente!"
+      });
+      return;
+    }
 
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
@@ -94,6 +110,10 @@ function App() {
                 </div>
               </motion.div>
             </AnimatePresence>
+
+            <div className="h-64 flex-shrink-0">
+              <SchemaViewer execQuery={execQuery} lastRun={lastRunTimestamp} />
+            </div>
 
             {validationResult && (
               <motion.div
