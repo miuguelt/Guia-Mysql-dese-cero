@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -16,8 +17,8 @@ export const lessons: Lesson[] = [
     level: 1,
     title: "1. ¿Qué es una Base de Datos?",
     description: "Introducción a bases de datos relacionales y SELECT básico.",
-    theory: "Una base de datos almacena información estructurada en tablas (filas y columnas). Para leer datos, usamos la sentencia `SELECT`.\n\n`SELECT * FROM empleados;` selecciona todas las columnas de la tabla empleados.",
-    task: "Selecciona todas las columnas de la tabla `usuarios`.",
+    theory: "Una base de datos almacena información estructurada en tablas (filas y columnas). Para leer datos, usamos la sentencia \`SELECT\`.\n\n\`SELECT * FROM empleados;\` selecciona todas las columnas de la tabla empleados.",
+    task: "Selecciona todas las columnas de la tabla \`usuarios\`.",
     seed: `
       CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT, edad INTEGER);
       INSERT INTO usuarios (nombre, edad) VALUES ('Ana', 25), ('Carlos', 30), ('Luis', 22);
@@ -29,7 +30,7 @@ export const lessons: Lesson[] = [
     level: 1,
     title: "2. Filtrando datos (WHERE)",
     description: "Uso de la cláusula WHERE para filtrar.",
-    theory: "A veces no quieres todos los datos, solo los que cumplen una condición. Para eso usamos `WHERE`.\n\n`SELECT * FROM empleados WHERE edad > 25;`",
+    theory: "A veces no quieres todos los datos, solo los que cumplen una condición. Para eso usamos \`WHERE\`.\n\n\`SELECT * FROM empleados WHERE edad > 25;\`",
     task: "Selecciona a todos los usuarios que tengan más de 25 años.",
     seed: `
       CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT, edad INTEGER);
@@ -43,8 +44,8 @@ export const lessons: Lesson[] = [
     level: 2,
     title: "3. Uniendo tablas (JOIN)",
     description: "Conecta información de dos tablas usando JOIN.",
-    theory: "Las bases de datos relacionales separan datos en diferentes tablas. `JOIN` permite unirlos.\n\n`SELECT e.nombre, d.departamento FROM empleados e JOIN departamentos d ON e.dept_id = d.id;`",
-    task: "Une la tabla `clientes` y `pedidos` para mostrar el nombre del cliente y el total de su pedido.",
+    theory: "Las bases de datos relacionales separan datos en diferentes tablas. \`JOIN\` permite unirlos.\n\n\`SELECT e.nombre, d.departamento FROM empleados e JOIN departamentos d ON e.dept_id = d.id;\`",
+    task: "Une la tabla \`clientes\` y \`pedidos\` para mostrar el nombre del cliente y el total de su pedido.",
     seed: `
       CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT);
       CREATE TABLE pedidos (id INTEGER PRIMARY KEY, cliente_id INTEGER, total REAL);
@@ -59,8 +60,8 @@ export const lessons: Lesson[] = [
     level: 3,
     title: "4. Agrupación (GROUP BY)",
     description: "Agrupa resultados para aplicar funciones como SUM o COUNT.",
-    theory: "`GROUP BY` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;`",
-    task: "Cuenta cuántos productos hay en cada categoría usando la tabla `productos`.",
+    theory: "\`GROUP BY\` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n\`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;\`",
+    task: "Cuenta cuántos productos hay en cada categoría usando la tabla \`productos\`.",
     seed: `
       CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT);
       INSERT INTO productos (nombre, categoria) VALUES ('Laptop', 'Electronica'), ('Raton', 'Electronica'), ('Silla', 'Muebles');
@@ -73,12 +74,24 @@ export const lessons: Lesson[] = [
     level: 4,
     title: "5. Subconsultas",
     description: "Consultas dentro de otras consultas.",
-    theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
+    theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n\`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);\`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
     seed: `
       CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  // Nivel 5: Explorador Libre
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "Explorador Libre",
+    description: "Entorno de experimentación libre.",
+    theory: "En este modo puedes probar cualquier consulta SQL, crear tus propias tablas y experimentar con la base de datos sin restricciones.",
+    task: "¡Crea, inserta y consulta a tu gusto!",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
