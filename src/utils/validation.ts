@@ -1,5 +1,69 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  let result = '';
+  let inString = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+
+  for (let i = 0; i < sql.length; i++) {
+    const char = sql[i];
+    const nextChar = sql[i + 1];
+
+    if (inString) {
+      result += char;
+      if (char === "'") inString = false;
+      continue;
+    }
+
+    if (inLineComment) {
+      if (char === '\n') {
+        inLineComment = false;
+        result += '\n';
+      }
+      continue;
+    }
+
+    if (inBlockComment) {
+      if (char === '*' && nextChar === '/') {
+        inBlockComment = false;
+        i++; // Skip '/'
+      }
+      continue;
+    }
+
+    if (char === "'") {
+      inString = true;
+      result += char;
+      continue;
+    }
+
+    if (char === '-' && nextChar === '-') {
+      inLineComment = true;
+      i++; // Skip second '-'
+      continue;
+    }
+
+    if (char === '/' && nextChar === '*') {
+      inBlockComment = true;
+      i++; // Skip '*'
+      continue;
+    }
+
+    result += char;
+  }
+
+  return result;
+}
+
+export function hasKeyword(query: string, keyword: string): boolean {
+  if (keyword === '(select') {
+    return query.toLowerCase().includes('(select');
+  }
+  const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+  return regex.test(query);
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,35 +79,39 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  // Validate using the last result set
+  const lastUserResult = userResults[userResults.length - 1];
+  const lastExpectedResult = expectedResults[expectedResults.length - 1];
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = stripComments(userQuery).toLowerCase().replace(/\s+/g, ' ').trim();
   const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
+  if (hasKeyword(eq, 'where') && !hasKeyword(uq, 'where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
   }
-  if (eq.includes('join') && !uq.includes('join')) {
+  if (hasKeyword(eq, 'join') && !hasKeyword(uq, 'join')) {
     return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
   }
-  if (eq.includes('group by') && !uq.includes('group by')) {
+  if (hasKeyword(eq, 'group by') && !hasKeyword(uq, 'group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
   }
-  if (eq.includes('(select') && !uq.includes('(select')) {
+  if (hasKeyword(eq, '(select') && !hasKeyword(uq, '(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
 
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  const uCols = lastUserResult.columns;
+  const eCols = lastExpectedResult.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = lastUserResult.values;
+  const eVals = lastExpectedResult.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
