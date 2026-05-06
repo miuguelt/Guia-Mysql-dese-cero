@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -80,5 +81,17 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  // Nivel 5: Explorador Libre
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "Explorador Libre",
+    description: "Modo sandbox para experimentar libremente con la base de datos.",
+    theory: "En este modo tienes control total. Puedes usar comandos DDL (Data Definition Language) como `CREATE TABLE` o `DROP TABLE` para diseñar tu propio esquema.\n\nTambién puedes usar comandos DML (Data Manipulation Language) como `INSERT`, `UPDATE`, y `DELETE` para modificar los datos, y por supuesto, `SELECT` para consultarlos.",
+    task: "¡El límite es tu imaginación! Crea tablas, inserta datos y ejecuta las consultas que quieras. No hay validación en este modo.",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
