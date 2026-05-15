@@ -32,18 +32,16 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null; error: string | null } => {
     if (!db) {
-      setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
     try {
-      setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
+      return { results: null, error: errorMessage };
     }
   }, [db]);
 
@@ -52,10 +50,29 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
+      setError(`Seed Error: ${errorMessage}`);
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const tablesResult = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';");
+      if (tablesResult.length > 0) {
+        tablesResult[0].values.forEach(row => {
+          const name = row[0];
+          const type = row[1];
+          db.run(`DROP ${type === 'view' ? 'VIEW' : 'TABLE'} IF EXISTS "${name}";`);
+        });
+      }
+      setError(null);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
+      setError(`Reset Error: ${errorMessage}`);
+    }
+  }, [db]);
+
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
