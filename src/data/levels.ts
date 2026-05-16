@@ -1,4 +1,5 @@
 export interface Lesson {
+  isFreeExplorer?: boolean;
   id: string;
   title: string;
   description: string;
@@ -67,11 +68,25 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
+  // Nivel 3: Avanzado (Adicionales)
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "5. Vistas (CREATE VIEW)",
+    description: "Crear una vista para simplificar consultas complejas.",
+    theory: "Una vista es una consulta SQL guardada como una tabla virtual.\n\n`CREATE VIEW vista_empleados AS SELECT nombre, departamento FROM empleados;`",
+    task: "Crea una vista llamada `vista_productos_caros` que seleccione todos los productos con precio mayor a 50. Luego, haz un SELECT a la vista.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 60), ('C', 30), ('D', 100);
+    `,
+    expectedQuery: "CREATE VIEW vista_productos_caros AS SELECT * FROM productos WHERE precio > 50; SELECT * FROM vista_productos_caros;"
+  },
   // Nivel 4: Maestro
   {
     id: "lvl4-1",
     level: 4,
-    title: "5. Subconsultas",
+    title: "6. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +95,43 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "7. Transacciones",
+    description: "Asegurar la integridad de los datos con transacciones.",
+    theory: "Las transacciones agrupan múltiples operaciones en una sola unidad lógica de trabajo. Se usa `BEGIN TRANSACTION`, `COMMIT` y `ROLLBACK`.\n\n`BEGIN TRANSACTION; UPDATE cuentas SET saldo = saldo - 100 WHERE id = 1; COMMIT;`",
+    task: "Inicia una transacción, actualiza el precio del producto 'A' a 20, y haz commit. Luego selecciona todos los productos.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50);
+    `,
+    expectedQuery: "BEGIN TRANSACTION; UPDATE productos SET precio = 20 WHERE nombre = 'A'; COMMIT; SELECT * FROM productos;"
+  },
+  {
+    id: "lvl4-3",
+    level: 4,
+    title: "Mini-proyecto: Sistema de Ventas",
+    description: "Diseña un sistema de ventas básico.",
+    theory: "Un sistema de ventas requiere tablas para clientes, productos y pedidos.\n\nAplica lo que has aprendido para resolver este caso empresarial.",
+    task: "Crea una tabla `ventas` con `id`, `producto_id` y `cantidad`. Inserta una venta del producto 1 con cantidad 5. Luego selecciona todas las ventas unidas con la tabla productos para mostrar el nombre del producto.",
+    seed: `
+      CREATE TABLE productos (id INTEGER PRIMARY KEY, nombre TEXT, precio REAL);
+      INSERT INTO productos (nombre, precio) VALUES ('Laptop', 1000), ('Raton', 50);
+    `,
+    expectedQuery: "CREATE TABLE ventas (id INTEGER PRIMARY KEY, producto_id INTEGER, cantidad INTEGER); INSERT INTO ventas (producto_id, cantidad) VALUES (1, 5); SELECT ventas.id, productos.nombre, ventas.cantidad FROM ventas JOIN productos ON ventas.producto_id = productos.id;"
+  },
+  // Nivel 5: Explorador Libre
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "Explorador Libre",
+    description: "Entorno libre para crear tablas y experimentar.",
+    theory: "Aquí puedes escribir y ejecutar cualquier consulta SQL sin validaciones.\n\nCrea tablas, inserta datos, y prueba consultas a tu propio ritmo. El esquema de tu base de datos se mostrará visualmente.",
+    task: "Escribe tus propias consultas SQL.",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];

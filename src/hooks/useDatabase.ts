@@ -41,8 +41,8 @@ export function useDatabase() {
       setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
       return null;
     }
   }, [db]);
@@ -52,10 +52,33 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+    const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables and views
+      const res = db.exec(`
+        SELECT name, type
+        FROM sqlite_master
+        WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'
+      `);
+
+      if (res.length > 0 && res[0].values) {
+        // Drop each table/view
+        res[0].values.forEach(row => {
+          const name = row[0];
+          const type = row[1];
+          db.run(`DROP ${type === 'view' ? 'VIEW' : 'TABLE'} IF EXISTS "${name}"`);
+        });
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
+    }
+  }, [db]);
+
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
