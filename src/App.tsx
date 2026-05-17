@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,8 +20,11 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
     if (isReady && currentLesson) {
@@ -29,30 +33,46 @@ function App() {
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+      setLastRun(Date.now());
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLesson, loadSeed]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const userResObj = execQuery(query);
+    setLastRun(Date.now());
 
-    if (!userRes) {
+    if (userResObj.error) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userResObj.error);
       setValidationResult(null);
       return;
     }
 
+    const userRes = userResObj.results;
     setResults(userRes);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Si es el modo Free Explorer, no validamos la query
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult(null);
+      // Evaluamos el éxito de la ejecución (ya lo sabemos porque no hay error y hay userRes)
+      if (userRes || !userResObj.error) { // empty array is truthy
+          completeLesson(currentLesson.id);
+      }
+      return;
+    }
+
+    // 2. Ejecutar la query esperada para comparar
+    // Recargar seed ANTES de expectedQuery
+    loadSeed(currentLesson.seed);
+    const expectedResObj = execQuery(currentLesson.expectedQuery);
+    // Recargar seed DESPUES para restaurar el estado original
+    loadSeed(currentLesson.seed);
+    setLastRun(Date.now());
 
     // 3. Validar
-    const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
+    const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedResObj.results);
     setValidationResult(validation);
 
     if (validation.isSuccess) {
@@ -119,6 +139,12 @@ function App() {
                 </div>
               </motion.div>
             )}
+
+            {currentLesson.isFreeExplorer && (
+                <div className="mt-4 flex-1">
+                    <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
+                </div>
+            )}
           </div>
 
           {/* Right Column: Editor & Results */}
@@ -136,7 +162,7 @@ function App() {
                 <span className="text-sm font-bold text-[var(--color-text-muted)] tracking-wider uppercase">Resultados de la Ejecución</span>
               </div>
               <div className="flex-1 overflow-auto p-4 bg-[var(--color-dark-bg)]">
-                <ResultsTable results={results} error={queryError} />
+                <ResultsTable results={results} error={queryError || dbError} />
               </div>
             </div>
           </div>
