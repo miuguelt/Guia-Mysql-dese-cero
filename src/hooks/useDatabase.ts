@@ -21,10 +21,11 @@ export function useDatabase() {
         setDb(new SQL.Database());
         setIsReady(true);
       }
-    }).catch(err => {
+    }).catch((err: unknown) => {
       if (isMounted) {
         console.error("Error initializing sql.js:", err);
-        setError(`Error initializing the database engine: ${err.message || 'Unknown error'}. Make sure sql-wasm.wasm is loaded.`);
+        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+        setError(`Error initializing the database engine: ${errorMessage}. Make sure sql-wasm.wasm is loaded.`);
       }
     });
     return () => {
@@ -32,18 +33,19 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null; error: string | null } => {
     if (!db) {
       setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
     try {
       setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      setError(errorMessage);
+      return { results: null, error: errorMessage };
     }
   }, [db]);
 
@@ -52,10 +54,38 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      setError(`Seed Error: ${errorMessage}`);
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables and views
+      const res = db.exec(`
+        SELECT name, type
+        FROM sqlite_master
+        WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';
+      `);
+
+      if (res && res.length > 0) {
+        const objects = res[0].values;
+        // Drop them
+        for (const obj of objects) {
+          const name = obj[0] as string;
+          const type = obj[1] as string;
+          db.run(`DROP ${type.toUpperCase()} "${name}";`);
+        }
+      }
+      setError(null);
+    } catch (err: unknown) {
+       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+       console.error("Error reseting DB:", errorMessage);
+       setError(`Reset DB Error: ${errorMessage}`);
+    }
+  }, [db]);
+
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
