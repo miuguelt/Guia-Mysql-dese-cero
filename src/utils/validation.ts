@@ -34,16 +34,16 @@ export function validateQuery(
   }
 
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  const uCols = userResults[userResults.length - 1].columns;
+  const eCols = expectedResults[expectedResults.length - 1].columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = userResults[userResults.length - 1].values;
+  const eVals = expectedResults[expectedResults.length - 1].values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
