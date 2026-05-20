@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,6 +20,7 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
@@ -29,6 +31,7 @@ function App() {
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
       loadSeed(currentLesson.seed);
+      setLastRun(Date.now());
     }
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
@@ -36,7 +39,12 @@ function App() {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
 
-    if (!userRes) {
+    setLastRun(Date.now());
+
+    // Fix: empty array is truthy, but if there's an error userRes could be null,
+    // or if the query was just DDL, userRes could be [] and dbError null.
+    // If we have dbError, display it.
+    if (dbError) {
       setResults(null);
       setQueryError(dbError);
       setValidationResult(null);
@@ -45,6 +53,11 @@ function App() {
 
     setResults(userRes);
     setQueryError(null);
+
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult(null);
+      return;
+    }
 
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
@@ -94,6 +107,16 @@ function App() {
                 </div>
               </motion.div>
             </AnimatePresence>
+
+            {currentLesson.isFreeExplorer && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+              >
+                <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
+              </motion.div>
+            )}
 
             {validationResult && (
               <motion.div
