@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,8 +20,11 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
     if (isReady && currentLesson) {
@@ -34,11 +38,13 @@ function App() {
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error: executionError } = execQuery(query);
 
-    if (!userRes) {
+    // DDL/DML pueden devolver empty array, lo cual es truthy, por lo que !userRes no saltaría si se devuelve [].
+    // Si la DB devuelve null explicitamente hay un error.
+    if (executionError) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(executionError);
       setValidationResult(null);
       return;
     }
@@ -46,10 +52,27 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    // Actualizar el lastRun para refrescar el SchemaViewer
+    setLastRun(Date.now());
+
+    // Si es el modo explorador, no validamos
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult(null);
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Recargamos el estado seed justo antes de ejecutar la expectedQuery
+    // para evitar que los cambios del usuario (ej. si era una leccion de UPDATE)
+    // corrompan el resultado esperado.
+    loadSeed(currentLesson.seed);
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
+    // Luego volvemos a aplicar el seed inicial (o idealmente dejariamos la DB como la dejo el usuario si necesitamos ver el resultado final, pero por ahora como validamos la ultima query, volvemos al estado incial y ejecutamos el user query de nuevo)
+    // Ojo: Si el usuario hizo INSERT y luego SELECT, y solo guardamos un query en string,
+    // el state actual se pierde. Como el editor es solo 1 query, recargamos la DB
+    // y corremos el query del usuario para que el DB state sea consistente.
+    loadSeed(currentLesson.seed);
+    execQuery(query); // Re-aplicar el query del usuario silenciosamente
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -118,6 +141,10 @@ function App() {
                   <p className="text-sm opacity-90">{validationResult.message}</p>
                 </div>
               </motion.div>
+            )}
+
+            {currentLesson.isFreeExplorer && (
+              <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
             )}
           </div>
 

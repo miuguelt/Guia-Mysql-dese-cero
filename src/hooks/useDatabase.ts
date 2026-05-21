@@ -32,30 +32,60 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables and views
+      const results = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'");
+      if (results.length > 0 && results[0].values) {
+        for (const row of results[0].values) {
+          const name = row[0] as string;
+          const type = row[1] as string;
+          // Explicitly drop using double quotes to prevent syntax errors with keywords
+          db.run(`DROP ${type.toUpperCase()} IF EXISTS "${name}"`);
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
+    }
+  }, [db]);
+
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
     if (!db) {
-      setError("Database is not ready");
-      return null;
+      const errMsg = "Database is not ready";
+      setError(errMsg);
+      return { results: null, error: errMsg };
     }
     try {
       setError(null);
-      const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      const results = db.exec(query) as unknown as QueryResults[];
+      return { results, error: null };
+    } catch (err: unknown) {
+      let errMsg = String(err);
+      if (err instanceof Error) {
+        errMsg = err.message;
+      }
+      setError(errMsg);
+      return { results: null, error: errMsg };
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
-      db.run(seedSql);
+      resetDb();
+      if (seedSql) {
+        db.run(seedSql);
+      }
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Seed Error: ${err.message}`);
+      } else {
+        setError(`Seed Error: ${String(err)}`);
+      }
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
