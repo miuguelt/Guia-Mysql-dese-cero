@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -80,5 +81,17 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  // Nivel 5: Explorador
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "Explorador Libre",
+    description: "Entorno de experimentación de base de datos.",
+    theory: "En este modo, tienes el control total de la base de datos.\n\nPuedes usar DDL (CREATE, ALTER, DROP) para definir tablas, DML (INSERT, UPDATE, DELETE) para modificar datos y DQL (SELECT) para consultarlos.\n\nExperimenta creando tus propios esquemas y consultas complejas.",
+    task: "¡Crea tablas, inserta datos y realiza consultas libremente! Observa cómo cambia tu esquema a medida que ejecutas comandos.",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
