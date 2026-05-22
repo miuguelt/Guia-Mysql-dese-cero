@@ -34,16 +34,20 @@ export function validateQuery(
   }
 
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  // Evaluate the last result set to support DDL/DML ending with a SELECT
+  const lastUserResult = userResults[userResults.length - 1];
+  const lastExpectedResult = expectedResults[expectedResults.length - 1];
+
+  const uCols = lastUserResult.columns;
+  const eCols = lastExpectedResult.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = lastUserResult.values;
+  const eVals = lastExpectedResult.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
