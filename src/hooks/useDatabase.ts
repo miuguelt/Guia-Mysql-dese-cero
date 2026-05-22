@@ -32,18 +32,19 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
     if (!db) {
       setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
     try {
       setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      setError(message);
+      return { results: null, error: message };
     }
   }, [db]);
 
@@ -52,10 +53,39 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      setError(`Seed Error: ${message}`);
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables and views
+      const query = `
+        SELECT name, type
+        FROM sqlite_master
+        WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';
+      `;
+      const res = db.exec(query);
+
+      if (res.length > 0) {
+        const rows = res[0].values;
+        for (const row of rows) {
+          const name = row[0] as string;
+          const type = row[1] as string;
+          // Use double quotes for identifiers to prevent syntax errors
+          db.run(`DROP ${type.toUpperCase()} "${name}";`);
+        }
+      }
+      setError(null);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      setError(`Reset Error: ${message}`);
+    }
+  }, [db]);
+
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
