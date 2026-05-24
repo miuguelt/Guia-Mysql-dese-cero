@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,32 +14,49 @@ import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { isReady, error: dbError, execQuery, loadSeed, resetDb } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
+    let isMounted = true;
     if (isReady && currentLesson) {
-      setResults(null);
-      setQueryError(null);
-      setValidationResult(null);
-      setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      setTimeout(() => {
+        if (isMounted) {
+          setResults(null);
+          setQueryError(null);
+          setValidationResult(null);
+          setQuery("-- Escribe tu código SQL aquí\n");
+          resetDb();
+          if (currentLesson.seed) {
+            loadSeed(currentLesson.seed);
+          }
+          setLastRun(Date.now());
+        }
+      }, 0);
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+    return () => {
+      isMounted = false;
+    };
+  }, [isReady, currentLessonId, loadSeed, currentLesson, resetDb]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error } = execQuery(query);
 
-    if (!userRes) {
+    setLastRun(Date.now());
+
+    if (error || !userRes) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(error || dbError || "Error desconocido");
       setValidationResult(null);
       return;
     }
@@ -46,10 +64,27 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    // Si es modo explorador libre, no validar
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({
+        isSuccess: true,
+        message: "Consulta ejecutada. Verifica el esquema actualizado."
+      });
+      completeLesson(currentLesson.id);
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Para no ensuciar la comparación y el estado actual, reestablecemos y cargamos el seed original.
+    resetDb();
+    loadSeed(currentLesson.seed);
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
+
+    // Restaurar la DB para que el usuario pueda seguir su línea si así lo quiere
+    resetDb();
+    loadSeed(currentLesson.seed);
+    // Ejecutamos nuevamente su código por si hizo modificaciones (CREATE, INSERT)
+    execQuery(query);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -118,6 +153,11 @@ function App() {
                   <p className="text-sm opacity-90">{validationResult.message}</p>
                 </div>
               </motion.div>
+            )}
+
+            {/* Mostrar explorador de esquema en modo libre (o siempre si se desea, pero aquí se alinea al feature) */}
+            {currentLesson.isFreeExplorer && (
+              <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
             )}
           </div>
 
