@@ -41,8 +41,8 @@ export function useDatabase() {
       setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
       return null;
     }
   }, [db]);
@@ -52,8 +52,8 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }, [db]);
 
