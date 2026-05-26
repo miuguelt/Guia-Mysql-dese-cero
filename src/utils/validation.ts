@@ -1,5 +1,16 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  return sql
+    .replace(/--.*$/gm, '') // single-line comments
+    .replace(/\/\*[\s\S]*?\*\//g, ''); // multi-line comments
+}
+
+function hasKeyword(query: string, keyword: string): boolean {
+  const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+  return regex.test(query);
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,41 +26,40 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
-  // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = stripComments(userQuery).toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = stripComments(expectedQuery).toLowerCase().replace(/\s+/g, ' ').trim();
 
-  // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
+  if (hasKeyword(eq, 'where') && !hasKeyword(uq, 'where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
   }
-  if (eq.includes('join') && !uq.includes('join')) {
+  if (hasKeyword(eq, 'join') && !hasKeyword(uq, 'join')) {
     return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
   }
-  if (eq.includes('group by') && !uq.includes('group by')) {
+  if (hasKeyword(eq, 'group by') && !uq.includes('group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
   }
   if (eq.includes('(select') && !uq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
 
-  // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  // Evaluate against the *last* result set if multiple queries were executed
+  const lastUserRes = userResults[userResults.length - 1];
+  const lastExpectedRes = expectedResults[expectedResults.length - 1];
+
+  const uCols = lastUserRes.columns;
+  const eCols = lastExpectedRes.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
-  // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = lastUserRes.values;
+  const eVals = lastExpectedRes.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
   }
 
-  // Comparar datos
   for (let i = 0; i < eVals.length; i++) {
     for (let j = 0; j < eVals[i].length; j++) {
       if (String(uVals[i][j]) !== String(eVals[i][j])) {
