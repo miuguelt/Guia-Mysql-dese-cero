@@ -32,30 +32,53 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null; error: string | null } => {
     if (!db) {
       setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
     try {
       setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      setError(errMsg);
+      return { results: null, error: errMsg };
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables and views
+      const res = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';");
+      if (res.length > 0 && res[0].values) {
+        for (const row of res[0].values) {
+          const name = row[0] as string;
+          const type = row[1] as string;
+          if (type === 'table') {
+            db.run(`DROP TABLE IF EXISTS "${name}";`);
+          } else if (type === 'view') {
+            db.run(`DROP VIEW IF EXISTS "${name}";`);
+          }
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
+      resetDb();
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
