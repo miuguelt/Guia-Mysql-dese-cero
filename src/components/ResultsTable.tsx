@@ -31,15 +31,15 @@ export function ResultsTable({ results, error }: ResultsTableProps) {
       <table className="w-full text-left text-sm">
         <thead className="bg-[var(--color-dark-bg)] text-[var(--color-text-muted)]">
           <tr>
-            {result.columns.map((col: string, i: number) => (
+            {result.columns.map((col, i) => (
               <th key={i} className="px-4 py-2 font-medium border-b border-[var(--color-border)]">{col}</th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--color-border)] bg-[var(--color-dark-panel)]">
-          {result.values.map((row: any[], rowIndex: number) => (
+          {result.values.map((row, rowIndex) => (
             <tr key={rowIndex} className="hover:bg-[var(--color-dark-bg)] transition-colors">
-              {row.map((cell: any, cellIndex: number) => (
+              {row.map((cell, cellIndex) => (
                 <td key={cellIndex} className="px-4 py-2">
                   {cell !== null ? String(cell) : <span className="text-gray-500 italic">NULL</span>}
                 </td>
