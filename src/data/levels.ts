@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -80,5 +81,17 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  // Nivel 5: Explorador Libre
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "6. Explorador Libre",
+    description: "Entorno sandbox para experimentar libremente con SQL.",
+    theory: "Aquí no hay reglas ni validaciones estrictas. Eres libre de crear tablas, insertar datos, probar diferentes tipos de uniones, subconsultas, funciones de agregación, e incluso eliminar tablas.\n\n¡Experimenta y observa cómo responde la base de datos a tus consultas!",
+    task: "Escribe cualquier consulta SQL que desees. La base de datos está vacía al principio, así que puedes empezar creando una tabla con `CREATE TABLE`.",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
