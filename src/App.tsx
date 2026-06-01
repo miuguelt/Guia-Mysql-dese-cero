@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,9 +14,10 @@ import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { isReady, error: dbError, execQuery, loadSeed, resetDb } = useDatabase();
 
   const [query, setQuery] = useState("");
+  const [lastRun, setLastRun] = useState<number>(0);
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
@@ -28,13 +30,20 @@ function App() {
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      if (!currentLesson.isFreeExplorer) {
+        resetDb();
+        loadSeed(currentLesson.seed);
+      } else {
+        resetDb(); // Clear the DB for Free Explorer to start fresh on load
+      }
+      setLastRun(Date.now()); // Initialize SchemaViewer if needed
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, resetDb, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
+    setLastRun(Date.now());
 
     if (!userRes) {
       setResults(null);
@@ -46,10 +55,26 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    if (currentLesson.isFreeExplorer) {
+      // Free Explorer Mode - no validation
+      setValidationResult(null);
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    // Guardamos el estado actual primero para no corromper la DB si el usuario modificó la base de datos con un INSERT, etc.
+    resetDb();
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
+
+    // Restauramos el estado del usuario por si hizo algún cambio en la BD (INSERT/UPDATE/DELETE) que deba reflejarse
+    // Sin embargo, como el userRes ya se calculó, restaurar implica correr la query del usuario de nuevo.
+    // Si la query era destructiva, se ejecutará 2 veces.
+    // Mejor: Reset -> load seed -> exec user query -> reset -> load seed -> exec expected query -> reset -> load seed -> exec user query
+    // Simplificación: Para no perder los datos del usuario en la UI, restauramos su estado inicial + su query.
+    resetDb();
+    loadSeed(currentLesson.seed);
+    execQuery(query);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -72,30 +97,34 @@ function App() {
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
           {/* Left Column: Theory & Task */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentLesson.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.3 }}
-                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
-              >
-                <div className="mb-6">
-                  <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
-                  <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
-                    {currentLesson.theory}
+            {currentLesson.isFreeExplorer ? (
+              <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
+            ) : (
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentLesson.id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.3 }}
+                  className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+                >
+                  <div className="mb-6">
+                    <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
+                    <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
+                      {currentLesson.theory}
+                    </div>
                   </div>
-                </div>
 
-                <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
-                  <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
-                  <p className="text-lg">{currentLesson.task}</p>
-                </div>
-              </motion.div>
-            </AnimatePresence>
+                  <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
+                    <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
+                    <p className="text-lg">{currentLesson.task}</p>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            )}
 
-            {validationResult && (
+            {!currentLesson.isFreeExplorer && validationResult && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
