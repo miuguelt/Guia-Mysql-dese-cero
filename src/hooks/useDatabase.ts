@@ -47,15 +47,51 @@ export function useDatabase() {
     }
   }, [db]);
 
-  const loadSeed = useCallback((seedSql: string) => {
+  const resetDb = useCallback(() => {
     if (!db) return;
     try {
-      db.run(seedSql);
+      // Find all user tables
+      const results = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (results && results.length > 0) {
+        const tables = results[0].values.map((row) => row[0] as string);
+        tables.forEach((table) => {
+          db.run(`DROP TABLE IF EXISTS "${table}";`);
+        });
+      }
+
+      // Find all user views
+      const viewsResults = db.exec("SELECT name FROM sqlite_master WHERE type='view';");
+      if (viewsResults && viewsResults.length > 0) {
+        const views = viewsResults[0].values.map((row) => row[0] as string);
+        views.forEach((view) => {
+          db.run(`DROP VIEW IF EXISTS "${view}";`);
+        });
+      }
+
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Reset Error: ${err.message}`);
+      } else {
+        setError(`Reset Error: Unknown error`);
+      }
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  const loadSeed = useCallback((seedSql: string) => {
+    if (!db) return;
+    if (!seedSql.trim()) return; // Skip empty seeds
+    try {
+      db.run(seedSql);
+      setError(null);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Seed Error: ${err.message}`);
+      } else {
+        setError(`Seed Error: Unknown error`);
+      }
+    }
+  }, [db]);
+
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
