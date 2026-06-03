@@ -32,18 +32,16 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
     if (!db) {
-      setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
     try {
-      setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { results: null, error: msg };
     }
   }, [db]);
 
@@ -52,10 +50,37 @@ export function useDatabase() {
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Seed Error: ${msg}`);
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables and views
+      const res = db.exec(`
+        SELECT name, type
+        FROM sqlite_master
+        WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';
+      `);
+
+      if (res.length > 0) {
+        const tablesAndViews = res[0].values;
+        // Drop each one
+        tablesAndViews.forEach(row => {
+          const name = row[0] as string;
+          const type = row[1] as string;
+          db.run(`DROP ${type.toUpperCase()} "${name}";`);
+        });
+      }
+      setError(null);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Reset Error: ${msg}`);
+    }
+  }, [db]);
+
+  return { db, isReady, error, execQuery, loadSeed, resetDb };
 }

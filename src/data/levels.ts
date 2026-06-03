@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -53,10 +54,9 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT clientes.nombre, pedidos.total FROM clientes JOIN pedidos ON clientes.id = pedidos.cliente_id;"
   },
-  // Nivel 3: Avanzado
   {
-    id: "lvl3-1",
-    level: 3,
+    id: "lvl2-2",
+    level: 2,
     title: "4. Agrupación (GROUP BY)",
     description: "Agrupa resultados para aplicar funciones como SUM o COUNT.",
     theory: "`GROUP BY` agrupa filas que tienen los mismos valores para calcular un resumen (ej. total vendido por empleado).\n\n`SELECT departamento, COUNT(*) FROM empleados GROUP BY departamento;`",
@@ -67,10 +67,10 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
-  // Nivel 4: Maestro
+  // Nivel 3: Avanzado
   {
-    id: "lvl4-1",
-    level: 4,
+    id: "lvl3-1",
+    level: 3,
     title: "5. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
@@ -80,5 +80,44 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "6. DDL: Creando Tablas e Índices",
+    description: "Crea tu propia estructura y optimízala.",
+    theory: "Las sentencias DDL (Data Definition Language) modifican la estructura de la base de datos. Para crear una tabla usamos `CREATE TABLE`.\nPara mejorar la velocidad de búsqueda usamos `CREATE INDEX`.\nNota: Para pasar esta lección, crea el índice y luego ejecuta un `SELECT * FROM sqlite_master;` al final.",
+    task: "Crea un índice llamado `idx_usuario_email` en la columna `email` de la tabla `usuarios`. ¡No olvides incluir `SELECT * FROM sqlite_master;` al final de tu consulta para validar tu resultado!",
+    seed: `
+      CREATE TABLE usuarios (id INTEGER PRIMARY KEY, email TEXT);
+      INSERT INTO usuarios (email) VALUES ('a@test.com');
+    `,
+    expectedQuery: "CREATE INDEX idx_usuario_email ON usuarios(email);\nSELECT * FROM sqlite_master;"
+  },
+  // Nivel 4: Maestro
+  {
+    id: "lvl4-1",
+    level: 4,
+    title: "7. Transacciones",
+    description: "Garantiza la integridad de los datos.",
+    theory: "Las transacciones agrupan múltiples operaciones en una sola unidad de trabajo lógica (ACID). Si algo falla, puedes deshacer los cambios (ROLLBACK). Si todo va bien, los guardas (COMMIT).\n\nEmpieza con `BEGIN TRANSACTION;`.\nTermina con `COMMIT;`.\nNota: Asegúrate de hacer un SELECT final para ver los resultados.",
+    task: "Inicia una transacción, transfiere 100 de la cuenta 1 a la cuenta 2 (UPDATE) y haz COMMIT. Luego muestra todas las cuentas con `SELECT * FROM cuentas;`.",
+    seed: `
+      CREATE TABLE cuentas (id INTEGER PRIMARY KEY, saldo REAL);
+      INSERT INTO cuentas (id, saldo) VALUES (1, 500.0), (2, 200.0);
+    `,
+    expectedQuery: "BEGIN TRANSACTION; UPDATE cuentas SET saldo = saldo - 100 WHERE id = 1; UPDATE cuentas SET saldo = saldo + 100 WHERE id = 2; COMMIT; SELECT * FROM cuentas;"
+  },
+  // Nivel 5: Explorador Libre (Sandbox)
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "Explorador Libre",
+    description: "Crea tus propias tablas, experimenta y descubre.",
+    theory: "¡Felicidades! Has llegado al modo de Exploración Libre.\n\nAquí no hay reglas ni misiones estrictas. Eres el arquitecto de tu propia base de datos.\n\nUtiliza comandos DDL (CREATE, DROP, ALTER) para moldear la estructura, DML (INSERT, UPDATE, DELETE) para gestionar datos y DQL (SELECT) para consultar tu información.\n\nEl esquema de tu base de datos se actualizará automáticamente a la derecha.",
+    task: "Experimenta libremente. Crea tablas, inserta datos, y explora tu base de datos sin límites.",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];

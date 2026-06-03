@@ -1,26 +1,30 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { db, isReady, execQuery, loadSeed, resetDb } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
     if (isReady && currentLesson) {
@@ -28,35 +32,55 @@ function App() {
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      resetDb();
+      if (currentLesson.seed) {
+        loadSeed(currentLesson.seed);
+      }
+      setLastRun(Date.now());
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, resetDb, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error: uErr } = execQuery(query);
+    setLastRun(Date.now());
 
-    if (!userRes) {
+    if (uErr) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(uErr);
       setValidationResult(null);
       return;
     }
 
     setResults(userRes);
     setQueryError(null);
+    setValidationResult(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Si es explorador libre, no validamos (y empty results `[]` son éxito para DDL)
+    if (currentLesson.isFreeExplorer) {
+      if (userRes && userRes.length === 0) {
+        // DDL/DML que no devuelve SELECT se renderiza vacío, pero es exitoso
+        setValidationResult({ isSuccess: true, message: "Comando ejecutado con éxito." });
+      }
+      return;
+    }
+
+    // 2. Ejecutar la query esperada para comparar sin corromper
+    resetDb();
+    loadSeed(currentLesson.seed);
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
+
+    // Restaurar estado del usuario (reiniciar y ejecutar su query)
+    resetDb();
+    loadSeed(currentLesson.seed);
+    execQuery(query);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
     setValidationResult(validation);
 
     if (validation.isSuccess) {
-      completeLesson(currentLesson.id);
+      setTimeout(() => completeLesson(currentLesson.id), 0);
     }
   };
 
@@ -72,16 +96,14 @@ function App() {
         <div className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-hidden">
           {/* Left Column: Theory & Task */}
           <div className="flex flex-col gap-6 overflow-y-auto pr-2">
-            <AnimatePresence mode="wait">
               <motion.div
                 key={currentLesson.id}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
                 transition={{ duration: 0.3 }}
-                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg flex flex-col gap-6"
               >
-                <div className="mb-6">
+                <div>
                   <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
                   <div className="text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed text-base">
                     {currentLesson.theory}
@@ -92,8 +114,13 @@ function App() {
                   <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
                   <p className="text-lg">{currentLesson.task}</p>
                 </div>
+
+                {currentLesson.isFreeExplorer && (
+                  <div className="h-64 mt-2">
+                    <SchemaViewer db={db} lastRun={lastRun} />
+                  </div>
+                )}
               </motion.div>
-            </AnimatePresence>
 
             {validationResult && (
               <motion.div

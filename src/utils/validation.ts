@@ -1,5 +1,22 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  // Simple implementation to remove -- comments and /* */ comments
+  let result = sql;
+  result = result.replace(/--.*$/gm, '');
+  result = result.replace(/\/\*[\s\S]*?\*\//g, '');
+  return result;
+}
+
+export function hasKeyword(sql: string, keyword: string): boolean {
+  // Use word boundaries for standard keywords, but handle (select specially
+  if (keyword === '(select') {
+    return sql.includes(keyword);
+  }
+  const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+  return regex.test(sql);
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,35 +32,47 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
-  // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Normalizar las consultas para verificar estructura básica, quitando comentarios
+  const cleanUq = stripComments(userQuery).toLowerCase().replace(/\s+/g, ' ').trim();
+  const cleanEq = stripComments(expectedQuery).toLowerCase().replace(/\s+/g, ' ').trim();
 
-  // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
+  // Validaciones de palabras clave por nivel/lección usando \b
+  const keywordsToCheck = ['where', 'join', 'group by'];
+  for (const kw of keywordsToCheck) {
+    if (hasKeyword(cleanEq, kw) && !hasKeyword(cleanUq, kw)) {
+      return { isSuccess: false, message: `Tu consulta debe incluir la cláusula ${kw.toUpperCase()}.` };
+    }
   }
-  if (eq.includes('join') && !uq.includes('join')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
-  }
-  if (eq.includes('group by') && !uq.includes('group by')) {
-    return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
-  }
-  if (eq.includes('(select') && !uq.includes('(select')) {
+
+  if (cleanEq.includes('(select') && !cleanUq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
 
+  // Para DDL/TCL, evaluar el último conjunto de resultados devuelto
+  const uRes = userResults[userResults.length - 1];
+  const eRes = expectedResults[expectedResults.length - 1];
+
+  if (!uRes || !eRes) {
+      return { isSuccess: false, message: "Error al comparar los resultados de la consulta." };
+  }
+
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  const uCols = uRes.columns;
+  const eCols = eRes.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
+  for (let i = 0; i < eCols.length; i++) {
+    if (uCols[i] !== eCols[i]) {
+       return { isSuccess: false, message: `Las columnas devueltas no coinciden. Se esperaba '${eCols[i]}' pero se obtuvo '${uCols[i]}'.` };
+    }
+  }
+
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = uRes.values;
+  const eVals = eRes.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
