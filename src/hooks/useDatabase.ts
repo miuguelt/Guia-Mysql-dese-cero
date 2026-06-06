@@ -32,30 +32,53 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
     if (!db) {
-      setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
     try {
-      setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { results: null, error: msg };
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const res = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';");
+      if (res.length > 0) {
+        const tables = res[0].values;
+        for (const row of tables) {
+          const name = row[0];
+          const type = row[1];
+          if (type === 'table') {
+            db.run(`DROP TABLE IF EXISTS "${name}";`);
+          } else if (type === 'view') {
+            db.run(`DROP VIEW IF EXISTS "${name}";`);
+          }
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
-      db.run(seedSql);
+      resetDb();
+      if (seedSql.trim()) {
+        db.run(seedSql);
+      }
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Seed Error: ${msg}`);
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
