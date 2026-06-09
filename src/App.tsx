@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,14 +14,15 @@ import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { isReady, error: dbError, execQuery, resetDb, loadSeed } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => lessons.find(l => l.id === currentLessonId) || lessons[0], [currentLessonId]);
 
   useEffect(() => {
     if (isReady && currentLesson) {
@@ -28,17 +30,21 @@ function App() {
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
+      resetDb();
       loadSeed(currentLesson.seed);
+      setLastRun(Date.now());
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, resetDb, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error: userErr } = execQuery(query);
 
-    if (!userRes) {
+    setLastRun(Date.now());
+
+    if (userErr || !userRes) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userErr || dbError || "Error desconocido");
       setValidationResult(null);
       return;
     }
@@ -46,10 +52,26 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({ isSuccess: true, message: "Modo explorador: consulta ejecutada con éxito." });
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Para prevenir que la expectedQuery altere o dependa del estado del usuario,
+    // recargamos el seed antes y después si es necesario (generalmente son SELECTs, pero por si acaso).
+    resetDb();
+    loadSeed(currentLesson.seed);
+    const { results: expectedRes, error: expectedErr } = execQuery(currentLesson.expectedQuery);
+
+    // Restaurar base de datos para no afectar la experiencia
+    resetDb();
+    loadSeed(currentLesson.seed);
+
+    if (expectedErr) {
+       console.error("Error executing expected query:", expectedErr);
+       return;
+    }
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -92,6 +114,13 @@ function App() {
                   <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
                   <p className="text-lg">{currentLesson.task}</p>
                 </div>
+
+                {currentLesson.isFreeExplorer && (
+                  <div className="mt-6">
+                    <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Esquema Actual</h3>
+                    <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
+                  </div>
+                )}
               </motion.div>
             </AnimatePresence>
 
