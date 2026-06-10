@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -80,5 +81,17 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  // Nivel 5: Explorador Libre
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "6. Explorador Libre",
+    description: "Experimenta libremente con SQL.",
+    theory: "En el modo Explorador Libre, puedes crear tus propias tablas (CREATE TABLE), insertar datos (INSERT), y ejecutar consultas sin restricciones.\n\n¡Experimenta todo lo que has aprendido o prueba cosas nuevas!",
+    task: "Crea una tabla, inserta algunos datos y realiza una consulta. La validación está desactivada en este modo.",
+    seed: "",
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
