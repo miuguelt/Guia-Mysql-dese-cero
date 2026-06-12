@@ -1,4 +1,4 @@
 export interface QueryResults {
   columns: string[];
-  values: any[][];
+  values: (number | string | Uint8Array | null)[][];
 }

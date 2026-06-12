@@ -11,9 +11,6 @@ export function useDatabase() {
   useEffect(() => {
     let isMounted = true;
 
-    // El magic word mismatch a veces es porque devuelve index.html.
-    // En Vite, el archivo de public/ debe pedirse con barra inicial
-    // y para asegurarnos que no sirva otra cosa añadimos el query string.
     initSqlJs({
       locateFile: () => `/sql-wasm.wasm`
     }).then(SQL => {
@@ -24,7 +21,7 @@ export function useDatabase() {
     }).catch(err => {
       if (isMounted) {
         console.error("Error initializing sql.js:", err);
-        setError(`Error initializing the database engine: ${err.message || 'Unknown error'}. Make sure sql-wasm.wasm is loaded.`);
+        setError(`Error initializing the database engine: ${(err instanceof Error ? err.message : String(err)) || 'Unknown error'}. Make sure sql-wasm.wasm is loaded.`);
       }
     });
     return () => {
@@ -32,30 +29,59 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
     if (!db) {
       setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
     try {
       setError(null);
       const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      return { results, error: null };
+    } catch (err: unknown) {
+      const errMsg = (err instanceof Error ? err.message : String(err));
+      setError(errMsg);
+      return { results: null, error: errMsg };
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const tablesRes = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (tablesRes && tablesRes.length > 0 && tablesRes[0].values) {
+        const tables = tablesRes[0].values.map(v => String(v[0]));
+        for (const table of tables) {
+          db.exec(`DROP TABLE IF EXISTS "${table}";`);
+        }
+      }
+
+      const viewsRes = db.exec("SELECT name FROM sqlite_master WHERE type='view' AND name NOT LIKE 'sqlite_%';");
+      if (viewsRes && viewsRes.length > 0 && viewsRes[0].values) {
+        const views = viewsRes[0].values.map(v => String(v[0]));
+        for (const view of views) {
+          db.exec(`DROP VIEW IF EXISTS "${view}";`);
+        }
+      }
+
+      setError(null);
+    } catch (err: unknown) {
+      setError(`Reset Error: ${(err instanceof Error ? err.message : String(err))}`);
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
+    resetDb();
+    if (!seedSql) return;
+
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${(err instanceof Error ? err.message : String(err))}`);
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
