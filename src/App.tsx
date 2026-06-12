@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,32 +14,43 @@ import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { isReady, execQuery, loadSeed } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
+    let isActive = true;
     if (isReady && currentLesson) {
-      setResults(null);
-      setQueryError(null);
-      setValidationResult(null);
-      setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      setTimeout(() => {
+        if (!isActive) return;
+        setResults(null);
+        setQueryError(null);
+        setValidationResult(null);
+        setQuery("-- Escribe tu código SQL aquí\n");
+        setLastRun(Date.now());
+      }, 0);
+
+      loadSeed(currentLesson.seed || "");
     }
+    return () => {
+      isActive = false;
+    };
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error: userErr } = execQuery(query);
+    setLastRun(Date.now());
 
-    if (!userRes) {
+    if (!userRes && userErr) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userErr);
       setValidationResult(null);
       return;
     }
@@ -46,10 +58,14 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    // Si es explorador libre, no validamos
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult({ isSuccess: true, message: "Consulta ejecutada correctamente en modo libre." });
+      return;
+    }
+
+    // 2. Ejecutar la query esperada para comparar
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -95,7 +111,11 @@ function App() {
               </motion.div>
             </AnimatePresence>
 
-            {validationResult && (
+            {currentLesson.isFreeExplorer && (
+              <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
+            )}
+
+            {validationResult && !currentLesson.isFreeExplorer && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -117,6 +137,22 @@ function App() {
                   </h4>
                   <p className="text-sm opacity-90">{validationResult.message}</p>
                 </div>
+              </motion.div>
+            )}
+
+            {validationResult && currentLesson.isFreeExplorer && queryError === null && (
+               <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-4 rounded-md border flex items-start gap-3 shadow-md bg-[var(--color-success)]/10 border-[var(--color-success)]/50 text-[var(--color-success)]"
+              >
+                 <CheckCircle2 size={24} className="shrink-0 mt-0.5" />
+                  <div>
+                    <h4 className="font-bold text-lg mb-1">
+                      Consulta Ejecutada
+                    </h4>
+                    <p className="text-sm opacity-90">{validationResult.message}</p>
+                  </div>
               </motion.div>
             )}
           </div>
