@@ -21,10 +21,11 @@ export function useDatabase() {
         setDb(new SQL.Database());
         setIsReady(true);
       }
-    }).catch(err => {
+    }).catch((err: unknown) => {
       if (isMounted) {
         console.error("Error initializing sql.js:", err);
-        setError(`Error initializing the database engine: ${err.message || 'Unknown error'}. Make sure sql-wasm.wasm is loaded.`);
+        const errMsg = err instanceof Error ? err.message : 'Unknown error';
+        setError(`Error initializing the database engine: ${errMsg}. Make sure sql-wasm.wasm is loaded.`);
       }
     });
     return () => {
@@ -32,30 +33,52 @@ export function useDatabase() {
     };
   }, []);
 
-  const execQuery = useCallback((query: string): QueryResults[] | null => {
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables
+      const res = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (res.length > 0) {
+        const tables = res[0].values.map(row => row[0] as string);
+        for (const table of tables) {
+          db.run(`DROP TABLE IF EXISTS "${table}";`);
+        }
+      }
+      // Find all user views
+      const viewsRes = db.exec("SELECT name FROM sqlite_master WHERE type='view';");
+      if (viewsRes.length > 0) {
+        const views = viewsRes[0].values.map(row => row[0] as string);
+        for (const view of views) {
+          db.run(`DROP VIEW IF EXISTS "${view}";`);
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
+    }
+  }, [db]);
+
+  const execQuery = useCallback((query: string): { results: QueryResults[] | null, error: string | null } => {
     if (!db) {
-      setError("Database is not ready");
-      return null;
+      return { results: null, error: "Database is not ready" };
     }
     try {
-      setError(null);
-      const results = db.exec(query) as QueryResults[];
-      return results;
-    } catch (err: any) {
-      setError(err.message);
-      return null;
+      const results = db.exec(query) as unknown as QueryResults[];
+      return { results, error: null };
+    } catch (err: unknown) {
+      return { results: null, error: err instanceof Error ? err.message : 'Unknown query error' };
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
+      resetDb();
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${err instanceof Error ? err.message : 'Unknown seed error'}`);
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
