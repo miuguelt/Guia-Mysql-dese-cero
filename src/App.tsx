@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,46 +14,66 @@ import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { isReady, execQuery, loadSeed } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
   useEffect(() => {
+    let active = true;
     if (isReady && currentLesson) {
-      setResults(null);
-      setQueryError(null);
-      setValidationResult(null);
-      setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      setTimeout(() => {
+        if (!active) return;
+        setResults(null);
+        setQueryError(null);
+        setValidationResult(null);
+        setQuery("-- Escribe tu código SQL aquí\n");
+        loadSeed(currentLesson.seed);
+      }, 0);
     }
+    return () => {
+      active = false;
+    };
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
+    setLastRun(Date.now());
 
-    if (!userRes) {
+    if (userRes.error) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userRes.error);
       setValidationResult(null);
       return;
     }
 
-    setResults(userRes);
+    setResults(userRes.results);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult(null);
+      return;
+    }
+
+    // Guardamos el estado actual y recargamos seed para no corromper la DB
+    // si expectedQuery hace DDL o DML.
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
 
+    // Y luego volvemos a cargar para no dejar la DB en el estado del expectedQuery
+    loadSeed(currentLesson.seed);
+    // Ejecutamos la del usuario de nuevo para dejar el estado exactamente como
+    // el usuario lo dejó en su última ejecución exitosa
+    execQuery(query);
+
     // 3. Validar
-    const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
+    const validation = validateQuery(query, userRes.results, currentLesson.expectedQuery, expectedRes.results);
     setValidationResult(validation);
 
     if (validation.isSuccess) {
@@ -94,6 +115,8 @@ function App() {
                 </div>
               </motion.div>
             </AnimatePresence>
+
+            <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
 
             {validationResult && (
               <motion.div
