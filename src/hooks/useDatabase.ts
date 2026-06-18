@@ -41,21 +41,40 @@ export function useDatabase() {
       setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
       return null;
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const res = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%';");
+      if (res.length > 0 && res[0].values) {
+        for (const row of res[0].values) {
+          const name = row[0];
+          const type = row[1];
+          if (typeof name === 'string' && typeof type === 'string') {
+            db.exec(`DROP ${type.toUpperCase()} "${name}";`);
+          }
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
+      resetDb();
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [db]);
+  }, [db, resetDb]);
 
   return { isReady, error, execQuery, loadSeed };
 }
