@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,32 +14,45 @@ import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { isReady, execQuery, loadSeed, resetDb } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
+    let active = true;
     if (isReady && currentLesson) {
-      setResults(null);
-      setQueryError(null);
-      setValidationResult(null);
-      setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      setTimeout(() => {
+        if (!active) return;
+        setResults(null);
+        setQueryError(null);
+        setValidationResult(null);
+        setQuery("-- Escribe tu código SQL aquí\n");
+        resetDb();
+        if (currentLesson.seed) {
+          loadSeed(currentLesson.seed);
+        }
+        setLastRun(Date.now());
+      }, 0);
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+    return () => { active = false; };
+  }, [isReady, currentLessonId, loadSeed, currentLesson, resetDb]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
-    const userRes = execQuery(query);
+    const { results: userRes, error: userErr } = execQuery(query);
+    setLastRun(Date.now());
 
     if (!userRes) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(userErr);
       setValidationResult(null);
       return;
     }
@@ -46,10 +60,23 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    // Bypass validation if Free Explorer Mode
+    if (currentLesson.isFreeExplorer) {
+      setValidationResult(null);
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
+    resetDb();
+    if (currentLesson.seed) loadSeed(currentLesson.seed);
+
+    const { results: expectedRes } = execQuery(currentLesson.expectedQuery);
+
+    // Restore DB to user state
+    resetDb();
+    if (currentLesson.seed) loadSeed(currentLesson.seed);
+    execQuery(query); // re-apply user's changes if any
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -92,6 +119,10 @@ function App() {
                   <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
                   <p className="text-lg">{currentLesson.task}</p>
                 </div>
+
+                {currentLesson.isFreeExplorer && (
+                  <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
+                )}
               </motion.div>
             </AnimatePresence>
 
