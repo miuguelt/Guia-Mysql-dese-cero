@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,12 +14,13 @@ import clsx from 'clsx';
 
 function App() {
   const { currentLessonId, completeLesson } = useStore();
-  const { isReady, error: dbError, execQuery, loadSeed } = useDatabase();
+  const { isReady, error: dbError, execQuery, loadSeed, resetDb } = useDatabase();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
   const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
 
@@ -28,13 +30,18 @@ function App() {
       setQueryError(null);
       setValidationResult(null);
       setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      resetDb();
+      if (currentLesson.seed) {
+        loadSeed(currentLesson.seed);
+      }
+      setLastRun(Date.now());
     }
-  }, [isReady, currentLessonId, loadSeed, currentLesson]);
+  }, [isReady, currentLessonId, loadSeed, resetDb, currentLesson]);
 
   const handleRunQuery = () => {
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
+    setLastRun(Date.now()); // Update schema viewer
 
     if (!userRes) {
       setResults(null);
@@ -46,10 +53,31 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
+    if (currentLesson.isFreeExplorer) {
+      // En modo libre no validamos contra una query esperada
+      setValidationResult({ isSuccess: true, message: "Consulta ejecutada correctamente en el Sandbox." });
+      return;
+    }
+
     // 2. Ejecutar la query esperada para comparar (en background)
     // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    resetDb();
+    if (currentLesson.seed) {
+      loadSeed(currentLesson.seed);
+    }
     const expectedRes = execQuery(currentLesson.expectedQuery);
+
+    // Restaurar el estado inicial (o el estado después de la query del usuario)
+    // Dado que es una plataforma de aprendizaje donde el usuario espera ver el estado que dejó,
+    // recargamos el seed y volvemos a correr la query del usuario para dejar la db como estaba:
+    resetDb();
+    if (currentLesson.seed) {
+      loadSeed(currentLesson.seed);
+    }
+    // Re-ejecutar la del usuario silenciosamente para restaurar estado si fue un INSERT/UPDATE/DELETE
+    execQuery(query);
+    // Note: This logic assumes deterministic execution.
+
 
     // 3. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
@@ -87,6 +115,8 @@ function App() {
                     {currentLesson.theory}
                   </div>
                 </div>
+
+                <div className="mb-6"><SchemaViewer execQuery={execQuery} lastRun={lastRun} /></div>
 
                 <div className="bg-[var(--color-dark-bg)] p-5 rounded-md border-l-4 border-[var(--color-primary)] shadow-inner">
                   <h3 className="text-sm font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">Tu Misión</h3>
