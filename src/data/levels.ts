@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -80,5 +81,34 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  }
+
+  ,
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "6. Proyecto: Sistema de Ventas",
+    description: "Diseño de consultas complejas para un sistema de ventas empresarial.",
+    theory: "En el mundo real, deberás cruzar múltiples tablas y usar agregaciones para obtener reportes valiosos. Por ejemplo, calcular el total vendido por cada vendedor, o encontrar el producto más vendido.",
+    task: "Encuentra el nombre del empleado y el monto total de sus ventas, ordenado de mayor a menor monto.",
+    seed: `
+      CREATE TABLE empleados (id INTEGER PRIMARY KEY, nombre TEXT);
+      CREATE TABLE ventas (id INTEGER PRIMARY KEY, empleado_id INTEGER, monto REAL);
+      INSERT INTO empleados (nombre) VALUES ('Juan'), ('María'), ('Pedro');
+      INSERT INTO ventas (empleado_id, monto) VALUES (1, 100), (1, 250), (2, 500), (3, 50);
+    `,
+    expectedQuery: "SELECT empleados.nombre, SUM(ventas.monto) as total FROM empleados JOIN ventas ON empleados.id = ventas.empleado_id GROUP BY empleados.id ORDER BY total DESC;"
+  },
+  // Nivel 5: Explorador Libre
+  {
+    id: "lvl5-1",
+    level: 5,
+    isFreeExplorer: true,
+    title: "Sandbox / Explorador Libre",
+    description: "Crea tus propias tablas, inserta datos y experimenta sin límites.",
+    theory: "¡Felicidades por llegar hasta aquí!\n\nEn este modo no hay validación ni un objetivo específico. Puedes usar esta base de datos SQLite en memoria para crear tus propias tablas, insertar datos y probar cualquier consulta SQL que desees.\n\nUsa el panel 'Esquema de Base de Datos' para ver los cambios que haces en la estructura de la base de datos.",
+    task: "Crea una tabla, inserta algunos datos y haz un SELECT. ¡Eres libre!",
+    seed: "",
+    expectedQuery: ""
   }
 ];
