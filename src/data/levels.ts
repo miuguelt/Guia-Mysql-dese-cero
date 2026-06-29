@@ -7,6 +7,7 @@ export interface Lesson {
   seed: string;
   expectedQuery: string;
   level: number;
+  isFreeExplorer?: boolean;
 }
 
 export const lessons: Lesson[] = [
@@ -67,11 +68,21 @@ export const lessons: Lesson[] = [
     `,
     expectedQuery: "SELECT categoria, COUNT(*) FROM productos GROUP BY categoria;"
   },
+  {
+    id: "lvl3-2",
+    level: 3,
+    title: "5. Creación de Tablas (DDL)",
+    description: "Aprende a crear tus propias tablas y definir tipos de datos.",
+    theory: "El lenguaje de definición de datos (DDL) te permite crear la estructura de tu base de datos.\n\n`CREATE TABLE personas (id INTEGER PRIMARY KEY, nombre TEXT);`\n\n*Nota: Para que el sistema valide tu ejercicio, debes terminar con un SELECT comprobando la estructura o los datos.*",
+    task: "Crea una tabla llamada `mascotas` con las columnas `id` (INTEGER) y `nombre` (TEXT). Luego ejecuta `SELECT * FROM mascotas;` para validar.",
+    seed: ``,
+    expectedQuery: "CREATE TABLE mascotas (id INTEGER, nombre TEXT); SELECT * FROM mascotas;"
+  },
   // Nivel 4: Maestro
   {
     id: "lvl4-1",
     level: 4,
-    title: "5. Subconsultas",
+    title: "6. Subconsultas",
     description: "Consultas dentro de otras consultas.",
     theory: "Una subconsulta es un SELECT anidado dentro de otro SELECT, INSERT, UPDATE, o DELETE.\n\n`SELECT nombre FROM empleados WHERE salario > (SELECT AVG(salario) FROM empleados);`",
     task: "Encuentra los productos cuyo precio es mayor al precio promedio de todos los productos.",
@@ -80,5 +91,30 @@ export const lessons: Lesson[] = [
       INSERT INTO productos (nombre, precio) VALUES ('A', 10), ('B', 50), ('C', 30), ('D', 100);
     `,
     expectedQuery: "SELECT * FROM productos WHERE precio > (SELECT AVG(precio) FROM productos);"
+  },
+  {
+    id: "lvl4-2",
+    level: 4,
+    title: "7. Transacciones y Vistas",
+    description: "Controla operaciones atómicas y crea vistas guardadas.",
+    theory: "Las transacciones agrupan comandos (`BEGIN TRANSACTION; ... COMMIT;`). Las vistas guardan consultas para su uso posterior (`CREATE VIEW nombre AS SELECT...`).\n\n*Nota: Debes terminar con un SELECT sobre la vista creada para validar tu trabajo.*",
+    task: "Crea una vista llamada `vista_usuarios` que seleccione todos los nombres de la tabla `usuarios`. Luego ejecuta `SELECT * FROM vista_usuarios;`.",
+    seed: `
+      CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nombre TEXT);
+      INSERT INTO usuarios (nombre) VALUES ('Admin'), ('Editor');
+    `,
+    expectedQuery: "CREATE VIEW vista_usuarios AS SELECT nombre FROM usuarios; SELECT * FROM vista_usuarios;"
+  },
+  // Nivel 5: Explorador
+  {
+    id: "lvl5-1",
+    level: 5,
+    title: "Modo Explorador Libre",
+    description: "Entorno Sandbox libre de restricciones.",
+    theory: "¡Bienvenido al Explorador Libre!\n\nAquí no hay misiones obligatorias ni consultas esperadas. Puedes:\n- Crear tablas (CREATE TABLE)\n- Insertar datos (INSERT)\n- Borrar (DELETE/DROP)\n- Probar tus propias consultas complejas.\n\nAbajo a la derecha podrás ver el esquema actual de tu base de datos y cómo cambia en tiempo real.",
+    task: "¡Sé creativo! Intenta diseñar el esquema de un sistema de ventas, una biblioteca, o un juego de rol.",
+    seed: ``,
+    expectedQuery: "",
+    isFreeExplorer: true
   }
 ];
