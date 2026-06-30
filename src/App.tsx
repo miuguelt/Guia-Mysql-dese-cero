@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useStore } from './store/useStore';
 import { useDatabase } from './hooks/useDatabase';
 import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,26 +20,50 @@ function App() {
   const [results, setResults] = useState<QueryResults[] | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
+  const [lastRun, setLastRun] = useState(0);
 
-  const currentLesson = lessons.find(l => l.id === currentLessonId) || lessons[0];
+  const currentLesson = useMemo(() => {
+    return lessons.find(l => l.id === currentLessonId) || lessons[0];
+  }, [currentLessonId]);
 
   useEffect(() => {
+    let active = true;
     if (isReady && currentLesson) {
-      setResults(null);
-      setQueryError(null);
-      setValidationResult(null);
-      setQuery("-- Escribe tu código SQL aquí\n");
-      loadSeed(currentLesson.seed);
+      setTimeout(() => {
+        if (!active) return;
+        setResults(null);
+        setQueryError(null);
+        setValidationResult(null);
+        setQuery("-- Escribe tu código SQL aquí\n");
+        loadSeed(currentLesson.seed);
+        setLastRun(Date.now());
+      }, 0);
     }
+    return () => {
+      active = false;
+    };
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
+    if (currentLesson.isFreeExplorer) {
+      const userRes = execQuery(query);
+      setResults(userRes);
+      setQueryError(!userRes ? dbError : null);
+      setValidationResult(null);
+      setLastRun(Date.now());
+      return;
+    }
+
+    // Para evitar que la base de datos se corrompa por comandos del usuario (DML)
+    // antes de validar, primero recargamos la semilla.
+    loadSeed(currentLesson.seed);
+
     // 1. Ejecutar la query del usuario
     const userRes = execQuery(query);
 
     if (!userRes) {
       setResults(null);
-      setQueryError(dbError);
+      setQueryError(dbError); // El error se obtiene desde el motor DB que es síncrono.
       setValidationResult(null);
       return;
     }
@@ -47,8 +72,9 @@ function App() {
     setQueryError(null);
 
     // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
+    // Para asegurarnos de comparar correctamente, volvemos a cargar la semilla original.
+    // Esto es crucial para retos que implican transacciones o DML.
+    loadSeed(currentLesson.seed);
     const expectedRes = execQuery(currentLesson.expectedQuery);
 
     // 3. Validar
@@ -58,6 +84,11 @@ function App() {
     if (validation.isSuccess) {
       completeLesson(currentLesson.id);
     }
+
+    // Actualizamos lastRun al final para reflejar posibles cambios de esquema del usuario.
+    // OJO: Como recargamos la DB 2 veces para validar, el esquema aquí
+    // volverá a ser la de la semilla final, lo cual es correcto.
+    setLastRun(Date.now());
   };
 
   return (
@@ -79,7 +110,7 @@ function App() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 20 }}
                 transition={{ duration: 0.3 }}
-                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg"
+                className="bg-[var(--color-dark-panel)] p-6 rounded-lg border border-[var(--color-border)] shadow-lg shrink-0"
               >
                 <div className="mb-6">
                   <h3 className="text-xl font-bold mb-4 text-[var(--color-primary)]">Teoría</h3>
@@ -100,7 +131,7 @@ function App() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 className={clsx(
-                  "p-4 rounded-md border flex items-start gap-3 shadow-md",
+                  "p-4 rounded-md border flex items-start gap-3 shadow-md shrink-0",
                   validationResult.isSuccess
                     ? "bg-[var(--color-success)]/10 border-[var(--color-success)]/50 text-[var(--color-success)]"
                     : "bg-[var(--color-error)]/10 border-[var(--color-error)]/50 text-[var(--color-error)]"
@@ -118,6 +149,10 @@ function App() {
                   <p className="text-sm opacity-90">{validationResult.message}</p>
                 </div>
               </motion.div>
+            )}
+
+            {currentLesson.isFreeExplorer && (
+              <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
             )}
           </div>
 
