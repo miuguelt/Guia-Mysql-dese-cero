@@ -41,21 +41,53 @@ export function useDatabase() {
       setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError(String(err));
+      }
       return null;
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const res = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'");
+      if (res.length > 0 && res[0].values) {
+        for (const row of res[0].values) {
+          const name = row[0] as string;
+          const type = row[1] as string;
+          db.run(`DROP ${type.toUpperCase()} "${name}"`);
+        }
+      }
+      setError(null);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Reset Error: ${err.message}`);
+      } else {
+        setError(`Reset Error: ${String(err)}`);
+      }
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
-      db.run(seedSql);
+      resetDb();
+      if (seedSql) {
+        db.run(seedSql);
+      }
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Seed Error: ${err.message}`);
+      } else {
+        setError(`Seed Error: ${String(err)}`);
+      }
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
