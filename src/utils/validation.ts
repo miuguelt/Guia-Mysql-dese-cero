@@ -1,5 +1,18 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  // Simplistic approach to strip out SQL comments
+  let result = sql;
+  result = result.replace(/--.*$/gm, ''); // single line
+  result = result.replace(/\/\*[\s\S]*?\*\//g, ''); // multi line
+  return result;
+}
+
+function hasKeyword(query: string, keyword: string): boolean {
+  const pattern = new RegExp(`\\b${keyword}\\b`, 'i');
+  return pattern.test(query);
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,18 +28,23 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  // Use the last result set returned, matching memory instructions for DDL/TCL support
+  const userLastResult = userResults[userResults.length - 1];
+  const expectedLastResult = expectedResults[expectedResults.length - 1];
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const strippedUserQuery = stripComments(userQuery);
+  const uq = strippedUserQuery.toLowerCase().replace(/\s+/g, ' ').trim();
   const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
+  if (hasKeyword(eq, 'where') && !hasKeyword(uq, 'where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
   }
-  if (eq.includes('join') && !uq.includes('join')) {
+  if (hasKeyword(eq, 'join') && !hasKeyword(uq, 'join')) {
     return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
   }
-  if (eq.includes('group by') && !uq.includes('group by')) {
+  if (hasKeyword(eq, 'group by') && !hasKeyword(uq, 'group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
   }
   if (eq.includes('(select') && !uq.includes('(select')) {
@@ -34,16 +52,16 @@ export function validateQuery(
   }
 
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  const uCols = userLastResult.columns;
+  const eCols = expectedLastResult.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = userLastResult.values;
+  const eVals = expectedLastResult.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
