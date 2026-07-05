@@ -41,21 +41,54 @@ export function useDatabase() {
       setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError(String(err));
+      }
       return null;
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
+    if (!seedSql) return; // Allow empty seed for free explorer
     try {
       db.run(seedSql);
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Seed Error: ${err.message}`);
+      } else {
+        setError(`Seed Error: ${String(err)}`);
+      }
     }
   }, [db]);
 
-  return { isReady, error, execQuery, loadSeed };
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      // Find all user tables and views to drop them
+      const tables = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';");
+      if (tables.length > 0 && tables[0].values) {
+        for (const row of tables[0].values) {
+          const name = row[0];
+          const type = row[1];
+          if (name) {
+            db.run(`DROP ${type === 'view' ? 'VIEW' : 'TABLE'} IF EXISTS "${name}";`);
+          }
+        }
+      }
+      setError(null);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(`Reset DB Error: ${err.message}`);
+      } else {
+        setError(`Reset DB Error: ${String(err)}`);
+      }
+    }
+  }, [db]);
+
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
