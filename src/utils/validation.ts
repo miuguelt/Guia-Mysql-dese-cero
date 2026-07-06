@@ -1,5 +1,71 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  let result = '';
+  let i = 0;
+  const len = sql.length;
+  let inString = false;
+  let stringChar = '';
+
+  while (i < len) {
+    const char = sql[i];
+    const nextChar = i + 1 < len ? sql[i + 1] : '';
+
+    if (inString) {
+      result += char;
+      if (char === stringChar) {
+        // Handle escaped quotes (e.g. '')
+        if (nextChar === stringChar) {
+          result += nextChar;
+          i++;
+        } else {
+          inString = false;
+        }
+      }
+      i++;
+      continue;
+    }
+
+    if (char === "'" || char === '"') {
+      inString = true;
+      stringChar = char;
+      result += char;
+      i++;
+      continue;
+    }
+
+    // Line comment
+    if (char === '-' && nextChar === '-') {
+      i += 2;
+      while (i < len && sql[i] !== '\n') {
+        i++;
+      }
+      continue;
+    }
+
+    // Block comment
+    if (char === '/' && nextChar === '*') {
+      i += 2;
+      while (i < len && !(sql[i] === '*' && (i + 1 < len ? sql[i + 1] : '') === '/')) {
+        i++;
+      }
+      i += 2; // skip */
+      continue;
+    }
+
+    result += char;
+    i++;
+  }
+
+  return result;
+}
+
+export function hasKeyword(sql: string, keyword: string): boolean {
+  // Regex ensures we only match whole words (e.g. 'join' but not 'user_joins')
+  const regex = new RegExp(`\\b${keyword.replace(/\s+/g, '\\s+')}\\b`, 'i');
+  return regex.test(sql);
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,35 +81,47 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
+  const cleanUq = stripComments(userQuery);
+  const cleanEq = stripComments(expectedQuery);
+
   // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uq = cleanUq.toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = cleanEq.toLowerCase().replace(/\s+/g, ' ').trim();
 
   // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
+  if (hasKeyword(eq, 'where') && !hasKeyword(uq, 'where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
   }
-  if (eq.includes('join') && !uq.includes('join')) {
+  if (hasKeyword(eq, 'join') && !hasKeyword(uq, 'join')) {
     return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
   }
-  if (eq.includes('group by') && !uq.includes('group by')) {
+  if (hasKeyword(eq, 'group by') && !hasKeyword(uq, 'group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
   }
+  // case insensitive check for (select
   if (eq.includes('(select') && !uq.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
 
+  // Check last result set for SELECT validation
+  const lastUserResult = userResults[userResults.length - 1];
+  const lastExpectedResult = expectedResults[expectedResults.length - 1];
+
+  if (!lastUserResult || !lastExpectedResult) {
+     return { isSuccess: false, message: "La consulta no devolvió resultados válidos." };
+  }
+
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  const uCols = lastUserResult.columns;
+  const eCols = lastExpectedResult.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = lastUserResult.values;
+  const eVals = lastExpectedResult.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };
