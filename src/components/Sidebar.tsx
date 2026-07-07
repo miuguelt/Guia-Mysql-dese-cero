@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useStore } from '../store/useStore';
 import { lessons } from '../data/levels';
 import clsx from 'clsx';
@@ -6,8 +7,10 @@ import { CheckCircle, Circle } from 'lucide-react';
 export function Sidebar() {
   const { currentLessonId, setCurrentLesson, completedLessons } = useStore();
 
-  const levels = [1, 2, 3, 4];
-  const levelNames = ["Fundamentos", "Intermedio", "Avanzado", "Maestro"];
+  const completedSet = useMemo(() => new Set(completedLessons), [completedLessons]);
+
+  const levels = [1, 2, 3, 4, 5];
+  const levelNames = ["Fundamentos", "Intermedio", "Avanzado", "Maestro", "Explorador Libre"];
 
   return (
     <aside className="w-64 bg-[var(--color-dark-panel)] border-r border-[var(--color-border)] h-full overflow-y-auto p-4 flex flex-col gap-6">
@@ -27,7 +30,7 @@ export function Sidebar() {
               </h2>
               <div className="flex flex-col gap-2">
                 {levelLessons.map(lesson => {
-                  const isCompleted = completedLessons.includes(lesson.id);
+                  const isCompleted = completedSet.has(lesson.id);
                   const isCurrent = currentLessonId === lesson.id;
 
                   return (

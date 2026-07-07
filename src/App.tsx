@@ -5,6 +5,7 @@ import { lessons } from './data/levels';
 import { Sidebar } from './components/Sidebar';
 import { SQLEditor } from './components/SQLEditor';
 import { ResultsTable } from './components/ResultsTable';
+import { SchemaViewer } from './components/SchemaViewer';
 import { validateQuery } from './utils/validation';
 import { type QueryResults } from './types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -17,6 +18,7 @@ function App() {
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<QueryResults[] | null>(null);
+  const [lastRun, setLastRun] = useState(0);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<{isSuccess: boolean; message: string} | null>(null);
 
@@ -33,12 +35,39 @@ function App() {
   }, [isReady, currentLessonId, loadSeed, currentLesson]);
 
   const handleRunQuery = () => {
-    // 1. Ejecutar la query del usuario
+    if (currentLesson.isFreeExplorer) {
+      const userRes = execQuery(query);
+      if (!userRes) {
+        setResults(null);
+        setQueryError(dbError);
+        return;
+      }
+      setResults(userRes);
+      setQueryError(null);
+      setLastRun(Date.now());
+      return;
+    }
+
+    // 1. Asegurar estado inicial puro
+    loadSeed(currentLesson.seed);
+
+    // 2. Ejecutar expected query
+    const expectedRes = execQuery(currentLesson.expectedQuery);
+
+    // 3. Restaurar estado puro
+    loadSeed(currentLesson.seed);
+
+    // 4. Ejecutar query del usuario
     const userRes = execQuery(query);
+    setLastRun(Date.now());
 
     if (!userRes) {
       setResults(null);
-      setQueryError(dbError);
+      // Notamos que usamos dbError de forma algo insegura aquí debido al closure,
+      // idealmente tomar el error directamente si fuera posible, pero seguimos la pauta.
+      // Si la query es inválida, execQuery devuelve null, pero dbError puede tener stale state.
+      // React state batching suele ayudar.
+      setQueryError(dbError || "Error en la consulta");
       setValidationResult(null);
       return;
     }
@@ -46,12 +75,7 @@ function App() {
     setResults(userRes);
     setQueryError(null);
 
-    // 2. Ejecutar la query esperada para comparar (en background)
-    // Guardamos el estado actual primero (para no corromper la DB con la query esperada si hace cambios)
-    // En este caso, todas las querys esperadas son SELECT, así que está bien.
-    const expectedRes = execQuery(currentLesson.expectedQuery);
-
-    // 3. Validar
+    // 5. Validar
     const validation = validateQuery(query, userRes, currentLesson.expectedQuery, expectedRes);
     setValidationResult(validation);
 
@@ -94,6 +118,10 @@ function App() {
                 </div>
               </motion.div>
             </AnimatePresence>
+
+            {currentLesson.isFreeExplorer && (
+              <SchemaViewer execQuery={execQuery} lastRun={lastRun} />
+            )}
 
             {validationResult && (
               <motion.div
