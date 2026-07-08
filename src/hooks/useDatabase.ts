@@ -11,9 +11,6 @@ export function useDatabase() {
   useEffect(() => {
     let isMounted = true;
 
-    // El magic word mismatch a veces es porque devuelve index.html.
-    // En Vite, el archivo de public/ debe pedirse con barra inicial
-    // y para asegurarnos que no sirva otra cosa añadimos el query string.
     initSqlJs({
       locateFile: () => `/sql-wasm.wasm`
     }).then(SQL => {
@@ -24,7 +21,7 @@ export function useDatabase() {
     }).catch(err => {
       if (isMounted) {
         console.error("Error initializing sql.js:", err);
-        setError(`Error initializing the database engine: ${err.message || 'Unknown error'}. Make sure sql-wasm.wasm is loaded.`);
+        setError(`Error initializing the database engine: ${err instanceof Error ? err.message : 'Unknown error'}. Make sure sql-wasm.wasm is loaded.`);
       }
     });
     return () => {
@@ -41,21 +38,47 @@ export function useDatabase() {
       setError(null);
       const results = db.exec(query) as QueryResults[];
       return results;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
       return null;
+    }
+  }, [db]);
+
+  const resetDb = useCallback(() => {
+    if (!db) return;
+    try {
+      const tablesRes = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (tablesRes.length > 0) {
+        const tables = tablesRes[0].values;
+        for (const [tableName] of tables) {
+          db.run(`DROP TABLE IF EXISTS "${tableName}";`);
+        }
+      }
+
+      const viewsRes = db.exec("SELECT name FROM sqlite_master WHERE type='view';");
+      if (viewsRes.length > 0) {
+        const views = viewsRes[0].values;
+        for (const [viewName] of views) {
+          db.run(`DROP VIEW IF EXISTS "${viewName}";`);
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Error resetting database:", err);
     }
   }, [db]);
 
   const loadSeed = useCallback((seedSql: string) => {
     if (!db) return;
     try {
-      db.run(seedSql);
+      resetDb();
+      if (seedSql) {
+        db.run(seedSql);
+      }
       setError(null);
-    } catch (err: any) {
-      setError(`Seed Error: ${err.message}`);
+    } catch (err: unknown) {
+      setError(`Seed Error: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [db]);
+  }, [db, resetDb]);
 
-  return { isReady, error, execQuery, loadSeed };
+  return { isReady, error, execQuery, loadSeed, resetDb };
 }
