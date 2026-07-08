@@ -1,5 +1,17 @@
 import { type QueryResults } from '../types';
 
+export function stripComments(sql: string): string {
+  return sql
+    .replace(/--.*$/gm, '') // single-line comments
+    .replace(/\/\*[\s\S]*?\*\//g, '') // multi-line comments
+    .trim();
+}
+
+function hasKeyword(query: string, keyword: string): boolean {
+  const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+  return regex.test(query);
+}
+
 export function validateQuery(
   userQuery: string,
   userResults: QueryResults[] | null,
@@ -15,35 +27,39 @@ export function validateQuery(
     return { isSuccess: false, message: "Error interno: no hay resultados esperados." };
   }
 
-  // Normalizar las consultas para verificar estructura básica
-  const uq = userQuery.toLowerCase().replace(/\s+/g, ' ').trim();
-  const eq = expectedQuery.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uqClean = stripComments(userQuery).toLowerCase().replace(/\s+/g, ' ');
+  const eqClean = stripComments(expectedQuery).toLowerCase().replace(/\s+/g, ' ');
 
-  // Validaciones de palabras clave por nivel/lección
-  if (eq.includes('where') && !uq.includes('where')) {
+  // Validaciones de palabras clave usando word boundaries para evitar falsos positivos
+  if (hasKeyword(eqClean, 'where') && !hasKeyword(uqClean, 'where')) {
     return { isSuccess: false, message: "Tu consulta debe incluir la cláusula WHERE." };
   }
-  if (eq.includes('join') && !uq.includes('join')) {
+  if (hasKeyword(eqClean, 'join') && !hasKeyword(uqClean, 'join')) {
     return { isSuccess: false, message: "Tu consulta debe incluir un JOIN." };
   }
-  if (eq.includes('group by') && !uq.includes('group by')) {
+  if (hasKeyword(eqClean, 'group by') && !hasKeyword(uqClean, 'group by')) {
     return { isSuccess: false, message: "Tu consulta debe incluir GROUP BY." };
   }
-  if (eq.includes('(select') && !uq.includes('(select')) {
+  // Subquery check (case-insensitive done by toLowerCase on clean strings)
+  if (eqClean.includes('(select') && !uqClean.includes('(select')) {
     return { isSuccess: false, message: "Tu consulta debe usar una subconsulta." };
   }
 
+  // Comprobar contra el último resultado retornado (por si hubo múltiples queries)
+  const finalUserRes = userResults[userResults.length - 1];
+  const finalExpRes = expectedResults[expectedResults.length - 1];
+
   // Comparar columnas
-  const uCols = userResults[0].columns;
-  const eCols = expectedResults[0].columns;
+  const uCols = finalUserRes.columns;
+  const eCols = finalExpRes.columns;
 
   if (uCols.length !== eCols.length) {
     return { isSuccess: false, message: `Se esperaban ${eCols.length} columnas, pero devolviste ${uCols.length}.` };
   }
 
   // Comparar filas
-  const uVals = userResults[0].values;
-  const eVals = expectedResults[0].values;
+  const uVals = finalUserRes.values;
+  const eVals = finalExpRes.values;
 
   if (uVals.length !== eVals.length) {
     return { isSuccess: false, message: `Se esperaban ${eVals.length} filas, pero devolviste ${uVals.length}.` };

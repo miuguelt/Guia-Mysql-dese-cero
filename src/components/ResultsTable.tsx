@@ -24,7 +24,7 @@ export function ResultsTable({ results, error }: ResultsTableProps) {
     );
   }
 
-  const result = results[0];
+  const result = results[results.length - 1]; // Use the last result to allow for multiple queries and correctly validate SELECT at the end
 
   return (
     <div className="overflow-x-auto rounded-md border border-[var(--color-border)]">
@@ -37,9 +37,9 @@ export function ResultsTable({ results, error }: ResultsTableProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--color-border)] bg-[var(--color-dark-panel)]">
-          {result.values.map((row: any[], rowIndex: number) => (
+          {result.values.map((row, rowIndex: number) => (
             <tr key={rowIndex} className="hover:bg-[var(--color-dark-bg)] transition-colors">
-              {row.map((cell: any, cellIndex: number) => (
+              {row.map((cell, cellIndex: number) => (
                 <td key={cellIndex} className="px-4 py-2">
                   {cell !== null ? String(cell) : <span className="text-gray-500 italic">NULL</span>}
                 </td>
